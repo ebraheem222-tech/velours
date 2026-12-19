@@ -1,0 +1,368 @@
+/* The flavour explorer: an index of names and a specimen panel in the chosen flavour's colours. */
+.flavour-grid {
+  display: grid;
+  /* One column no wider than the screen: the row of flavour names scrolls inside it on phones. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.5rem, 3vw, 3rem);
+  padding-bottom: clamp(2.5rem, 5vw, 4rem);
+}
+@media (min-width: 1024px) {
+  .flavour-grid {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    align-items: stretch;
+  }
+}
+.flavour-index ol {
+  display: grid;
+  gap: 0.1rem;
+}
+@media (max-width: 1023px) {
+  .flavour-index ol {
+    display: flex;
+    gap: 0.4rem 1.25rem;
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+  }
+  .flavour-index li {
+    flex: none;
+  }
+}
+.flavour-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  width: 100%;
+  padding-block: 0.45rem;
+  font-size: clamp(1.15rem, 1.7vw, 1.5rem);
+  color: var(--c-ink-muted);
+  text-align: start;
+  transition: color 0.2s;
+}
+.flavour-tab:hover {
+  color: var(--c-ink);
+}
+.flavour-tab[aria-selected="true"] {
+  color: var(--c-ink);
+}
+.flavour-dot {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--fl);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  transition: transform 0.3s var(--ease);
+}
+.flavour-tab[aria-selected="true"] .flavour-dot {
+  transform: scale(1.6);
+}
+
+.flavour-panel {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  border-radius: min(var(--r-media), 1.5rem);
+  background: var(--f-deep);
+  color: var(--f-light);
+  min-height: 34rem;
+  transition: background-color 0.6s var(--ease);
+}
+@media (min-width: 768px) {
+  .flavour-panel {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+}
+/* Each flavour's texture, drawn in its own light colour. */
+.flavour-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.16;
+  pointer-events: none;
+}
+.flavour-panel[data-texture="ganache"]::before {
+  background: radial-gradient(120% 70% at 20% 10%, var(--f-light), transparent 55%);
+  opacity: 0.22;
+}
+.flavour-panel[data-texture="cream"]::before {
+  background: repeating-radial-gradient(circle at 30% 120%, transparent 0 22px, var(--f-light) 23px 24px, transparent 25px 46px);
+}
+.flavour-panel[data-texture="crumb"]::before {
+  background:
+    radial-gradient(circle, var(--f-light) 1.2px, transparent 1.8px) 0 0 / 19px 23px,
+    radial-gradient(circle, var(--f-light) 1px, transparent 1.6px) 7px 11px / 29px 17px;
+}
+.flavour-panel[data-texture="seeded"]::before {
+  background: radial-gradient(ellipse 1.6px 2.8px, var(--f-light) 90%, transparent) 0 0 / 22px 26px;
+}
+.flavour-panel[data-texture="syrup"]::before {
+  background: repeating-linear-gradient(115deg, transparent 0 38px, var(--f-light) 39px 41px, transparent 42px 90px);
+}
+.flavour-panel[data-texture="flake"]::before {
+  background:
+    linear-gradient(25deg, transparent 46%, var(--f-light) 47% 53%, transparent 54%) 0 0 / 34px 30px,
+    linear-gradient(-30deg, transparent 46%, var(--f-light) 47% 52%, transparent 53%) 15px 12px / 41px 37px;
+}
+.flavour-panel[data-texture="zest"]::before {
+  background: repeating-linear-gradient(90deg, transparent 0 9px, var(--f-light) 9px 10px);
+  mask-image: linear-gradient(to bottom, transparent, #000 40%, transparent);
+}
+
+.flavour-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  max-height: 32rem;
+  padding: 8%;
+}
+.flavour-art {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 18px 28px rgb(0 0 0 / 0.35));
+  animation: fl-enter 0.8s var(--ease) both;
+}
+@keyframes fl-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94) rotate(-4deg);
+  }
+}
+.flavour-copy {
+  position: relative;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  padding-top: 0;
+}
+@media (min-width: 768px) {
+  .flavour-copy {
+    padding-top: clamp(1.5rem, 4vw, 3rem);
+    padding-inline-start: 0;
+  }
+}
+.flavour-name {
+  font-size: clamp(2.4rem, 4.6vw, 4.2rem);
+  line-height: 1;
+  color: #fff;
+  mix-blend-mode: normal;
+}
+.flavour-note {
+  margin-top: 1rem;
+  font-size: 1.1rem;
+  max-width: 34ch;
+}
+.flavour-facts {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+.flavour-facts dt {
+  font-size: 0.85rem;
+  opacity: 0.75;
+  margin-bottom: 0.35rem;
+}
+.flavour-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid color-mix(in oklab, var(--f-light) 45%, transparent);
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+.flavour-pair:hover {
+  background: color-mix(in oklab, var(--f-light) 14%, transparent);
+}
+
+/* ——— Motion: each flavour moves its own way ——— */
+.flavour-motion {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.flavour-motion i {
+  position: absolute;
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--f-light);
+  opacity: 0;
+}
+/* Crumbs and flakes fall. */
+[data-motion="fall"] .flavour-motion i {
+  left: calc(12% + var(--i) * 9.5%);
+  top: -4%;
+  width: calc(4px + (var(--i) * 3px) % 7px);
+  height: calc(4px + (var(--i) * 5px) % 6px);
+  border-radius: 2px;
+  animation: fl-fall calc(4.5s + var(--i) * 0.35s) linear calc(var(--i) * -0.9s) infinite;
+}
+@keyframes fl-fall {
+  0% {
+    opacity: 0;
+    transform: translateY(0) rotate(0);
+  }
+  10%,
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(34rem) rotate(260deg);
+  }
+}
+/* Fruit bursts outward from the middle. */
+[data-motion="burst"] .flavour-motion i {
+  left: 50%;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  background: var(--f-base);
+  animation: fl-burst 3.2s var(--ease) calc(var(--i) * 0.12s) infinite;
+  --a: calc(var(--i) * 40deg);
+}
+@keyframes fl-burst {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(0) scale(0.4);
+  }
+  20% {
+    opacity: 0.9;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(15rem) scale(1);
+  }
+}
+/* Vanilla and red velvet drift upward like dust in light. */
+[data-motion="drift"] .flavour-motion i {
+  left: calc(8% + var(--i) * 10%);
+  bottom: 5%;
+  width: 4px;
+  height: 4px;
+  animation: fl-drift calc(7s + var(--i) * 0.6s) ease-in-out calc(var(--i) * -1.3s) infinite;
+}
+@keyframes fl-drift {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0);
+  }
+  20%,
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(3rem, -26rem);
+  }
+}
+/* Chocolate and caramel pour: one thin stream, drops along it. */
+[data-motion="pour"] .flavour-motion i {
+  left: 50%;
+  top: -2%;
+  width: 6px;
+  height: 6px;
+  background: var(--f-base);
+  animation: fl-pour 1.8s cubic-bezier(0.5, 0, 0.9, 0.6) calc(var(--i) * 0.2s) infinite;
+}
+[data-motion="pour"] .flavour-motion i:first-child {
+  width: 5px;
+  height: 46%;
+  border-radius: 3px;
+  background: linear-gradient(var(--f-base), color-mix(in oklab, var(--f-base) 60%, transparent));
+  opacity: 0.85;
+  animation: fl-stream 4s ease-in-out infinite;
+}
+@keyframes fl-pour {
+  0% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(18rem);
+  }
+}
+@keyframes fl-stream {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.6);
+  }
+}
+/* Coffee and milk chocolate swirl around the art. */
+[data-motion="swirl"] .flavour-motion {
+  animation: fl-spin 18s linear infinite;
+}
+[data-motion="swirl"] .flavour-motion i {
+  left: 50%;
+  top: 50%;
+  opacity: 0.55;
+  transform: rotate(calc(var(--i) * 40deg)) translateX(calc(9rem + var(--i) * 0.6rem));
+}
+@keyframes fl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Lemon catches the light. */
+[data-motion="glint"] .flavour-motion i {
+  display: none;
+}
+[data-motion="glint"] .flavour-motion i:first-child {
+  display: block;
+  inset: -20% auto -20% -40%;
+  width: 30%;
+  height: auto;
+  border-radius: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent);
+  transform: skewX(-18deg);
+  opacity: 1;
+  z-index: 2;
+  animation: fl-glint 4.5s ease-in-out infinite;
+}
+@keyframes fl-glint {
+  0%,
+  40% {
+    left: -40%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+[data-motion="float"] .flavour-art {
+  animation:
+    fl-enter 0.8s var(--ease) both,
+    fl-float 5s ease-in-out 0.8s infinite;
+}
+@keyframes fl-float {
+  50% {
+    transform: translateY(-10px) rotate(2deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flavour-motion,
+  .flavour-art {
+    animation: none !important;
+  }
+  .flavour-motion i {
+    display: none !important;
+  }
+}
+
+.flavour-cakes {
+  padding-block: clamp(2.5rem, 5vw, 4rem) clamp(3rem, 6vw, 5rem);
+  border-top: 1px solid var(--c-line);
+}
+.flavour-filter {
+  max-width: 38rem;
+}

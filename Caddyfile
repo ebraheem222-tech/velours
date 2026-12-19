@@ -1,0 +1,7 @@
+# Caddy, in front of the storefront (docker-compose.yml). With a domain name in SITE_ADDRESS it gets
+# and renews the HTTPS certificate by itself; with ":80" it serves plain http for a local trial.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	# Caddy sets X-Forwarded-For to the visitor's own address, ignoring whatever a visitor sends.
+	reverse_proxy web:3050
+}

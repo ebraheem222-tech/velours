@@ -1,0 +1,45 @@
+{
+  "name": "@velours/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Velours REST API (Express 5, Prisma, PostgreSQL, optional Redis + BullMQ).",
+  "scripts": {
+    "dev": "tsx watch --clear-screen=false src/server.ts",
+    "build": "prisma generate && node build.mjs",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit -p .",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:seed": "tsx src/scripts/seed.ts",
+    "db:reset": "prisma migrate reset --force && tsx src/scripts/seed.ts",
+    "staff": "tsx src/scripts/staff.ts",
+    "openapi": "tsx src/scripts/openapi.ts"
+  },
+  "dependencies": {
+    "@asteasolutions/zod-to-openapi": "9.3.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@velours/shared": "1.0.0",
+    "bullmq": "6.7.16",
+    "express": "5.3.0",
+    "helmet": "9.0.0",
+    "ioredis": "6.2.0",
+    "multer": "2.5.0",
+    "nodemailer": "10.6.7",
+    "pg": "8.23.1",
+    "pino": "10.4.0",
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/multer": "2.3.0",
+    "@types/nodemailer": "8.0.2",
+    "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "prisma": "7.10.1",
+    "supertest": "7.3.2"
+  }
+}

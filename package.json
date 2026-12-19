@@ -1,0 +1,52 @@
+{
+  "name": "velours",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Velours: a luxury cake and patisserie store. Next.js storefront and admin, Express API, PostgreSQL.",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "db:local": "node scripts/local-db.mjs",
+    "db:generate": "npm run db:generate --workspace @velours/api",
+    "db:migrate": "npm run db:migrate --workspace @velours/api",
+    "db:migrate:deploy": "npm run db:migrate:deploy --workspace @velours/api",
+    "db:seed": "npm run db:seed --workspace @velours/api --",
+    "db:reset": "npm run db:reset --workspace @velours/api",
+    "build": "npm run build --workspace @velours/api && npm run build --workspace @velours/web && npm run build --workspace @velours/admin",
+    "start": "node scripts/start.mjs",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "assets:render": "node scripts/render-assets.mjs",
+    "staff": "npm run staff --workspace @velours/api --",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "test:api": "vitest run --project api",
+    "test:unit": "vitest run --project shared",
+    "measure": "node scripts/measure-vitals.mjs",
+    "postinstall": "node -e \"require('fs').existsSync('apps/api/prisma/schema.prisma') && require('child_process').execSync('npm run db:generate --workspace @velours/api', { stdio: 'inherit' })\""
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite-socket": "0.3.4",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.76.0",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "overrides": {
+    "effect": "3.22.6"
+  }
+}

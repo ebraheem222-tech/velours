@@ -1,0 +1,124 @@
+# The whole store on one server: Caddy (HTTPS) → storefront → API and admin, with PostgreSQL and
+# Redis. Settings come from .env (copy .env.example). See docs/DEPLOY.md.
+#
+#   docker compose up -d --build        start or update everything
+#   docker compose logs -f api          watch the API
+#   docker compose run --rm tools node dist/staff.js list
+#
+# Only Caddy is reachable from outside (ports 80 and 443). It replaces any X-Forwarded-For header
+# a visitor sends, so the API (TRUST_PROXY=1) sees each visitor's real address for rate limits.
+name: velours
+
+x-api-env: &api-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://velours:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/velours
+  REDIS_URL: redis://redis:6379
+  PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:?Set PUBLIC_WEB_URL in .env, e.g. https://your-store.com}
+  # Payment webhooks reach the API through Caddy and the storefront.
+  API_PUBLIC_URL: ${PUBLIC_WEB_URL}
+  TRUST_PROXY: "1"
+  LOCAL_STORAGE_DIR: /data/uploads
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: velours
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: velours
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U velours -d velours"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Queued jobs must never be dropped to save memory.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Applies database migrations and prepares a new database, then exits.
+  tools:
+    build: { context: ., target: tools }
+    image: velours-tools
+    env_file: .env
+    environment:
+      <<: *api-env
+    volumes:
+      # The first owner's password lands in ./.data/owner-login.txt when SEED_OWNER_PASSWORD is empty.
+      - ./.data:/app/.data
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: ., target: api }
+    image: velours-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      <<: *api-env
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      tools: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  admin:
+    build: { context: ., target: admin }
+    image: velours-admin
+    restart: unless-stopped
+    # No secrets: the admin only talks to the API.
+    environment:
+      API_INTERNAL_URL: http://api:4050
+      MEDIA_PUBLIC_URL: ${MEDIA_PUBLIC_URL:-}
+    depends_on:
+      api: { condition: service_healthy }
+
+  web:
+    build: { context: ., target: web }
+    image: velours-web
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:4050
+      ADMIN_INTERNAL_URL: http://admin:3060
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL}
+      MEDIA_PUBLIC_URL: ${MEDIA_PUBLIC_URL:-}
+    depends_on:
+      api: { condition: service_healthy }
+      admin: { condition: service_started }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env (your domain, or :80 to try it locally)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - web
+
+volumes:
+  postgres-data:
+  redis-data:
+  uploads:
+  caddy-data:
+  caddy-config:

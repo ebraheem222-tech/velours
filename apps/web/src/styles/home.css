@@ -1,0 +1,883 @@
+/* Homepage. Each theme picks a hero composition ([data-composition]) and the layouts of the
+   collections and flavours sections ([data-layout]); the rest follows the theme variables. */
+
+/* ——— Hero ——— */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.hero-grid {
+  display: grid;
+  gap: clamp(1.5rem, 4vw, 3rem);
+  align-items: center;
+  padding-block: clamp(1.5rem, 4vw, 3.5rem) clamp(3rem, 6vw, 5rem);
+}
+.hero-title {
+  max-width: 14ch;
+}
+@media (min-width: 1024px) {
+  /* Sized by the screen's height too, so the buttons stay above the fold on laptops. */
+  .hero-title.t-hero {
+    font-size: clamp(2.5rem, min(7vw, 10.5svh), 7.25rem);
+  }
+}
+.hero-sub {
+  margin-top: 1.5rem;
+}
+.hero-actions {
+  margin-top: 2.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+.hero-visual {
+  position: relative;
+}
+.hero-cake {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.hero-still,
+.hero-live {
+  position: absolute;
+  inset: 0;
+}
+.hero-still picture,
+.hero-still img {
+  width: 100%;
+  height: 100%;
+}
+.hero-live {
+  opacity: 0;
+  transition: opacity 1.1s var(--ease);
+}
+.hero-cake[data-live="true"] .hero-live {
+  opacity: 1;
+}
+.hero-cake[data-live="true"] .hero-still {
+  opacity: 0;
+  transition: opacity 1.1s var(--ease) 0.2s;
+}
+.hero-featured {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  margin-top: 0.5rem;
+}
+.hero-featured-name {
+  font-size: var(--t-2);
+}
+.hero-featured:hover .hero-featured-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.hero-featured-price {
+  color: var(--c-ink-muted);
+}
+
+/* Phones and tablets: words and buttons first, then the cake. The legend is a compact list. */
+@media (max-width: 1023px) {
+  .hero-legend {
+    margin-top: 1rem;
+  }
+  .hero-legend .legend-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+  .hero-cake {
+    max-width: 34rem;
+    margin-inline: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .hero-grid {
+    min-height: calc(100svh - var(--header-h) - 2.4rem);
+  }
+
+  /* Chocolat Noir: one warm spotlight on the cake, words in the dark beside it. */
+  [data-composition="spotlight"] {
+    --spot-x: 66%;
+  }
+  [dir="rtl"] [data-composition="spotlight"] {
+    --spot-x: 34%;
+  }
+  [data-composition="spotlight"] .hero-backdrop {
+    background:
+      radial-gradient(34% 46% at var(--spot-x) 52%, color-mix(in oklab, var(--c-accent) 20%, transparent), transparent 72%),
+      radial-gradient(22% 75% at var(--spot-x) 0%, color-mix(in oklab, #ffd9a8 7%, transparent), transparent 100%);
+  }
+  [data-composition="spotlight"] .hero-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+  [data-composition="spotlight"] .hero-visual {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 11rem;
+    align-items: center;
+    column-gap: 1rem;
+  }
+  [data-composition="spotlight"] .hero-legend .legend-item {
+    border-top: 1px solid var(--c-line);
+    padding-top: 0.45rem;
+  }
+  [data-composition="spotlight"] .hero-featured {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+
+  /* Parisian: a shop-window arch in the middle; words on one side, the layers on the other. */
+  [data-composition="vitrine"] .hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 0.7fr);
+    gap: clamp(2rem, 3vw, 3.5rem);
+  }
+  [data-composition="vitrine"] .hero-visual {
+    display: contents;
+  }
+  [data-composition="vitrine"] .hero-title.t-hero {
+    font-size: clamp(2.5rem, min(5vw, 9svh), 6rem);
+  }
+  [data-composition="vitrine"] .hero-cake {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    aspect-ratio: 4 / 5;
+    width: auto;
+    height: min(42rem, calc(100svh - 16rem));
+    justify-self: center;
+    border-radius: 50% 50% 0 0 / 34% 34% 0 0;
+    background:
+      radial-gradient(70% 45% at 50% 30%, color-mix(in oklab, #fff 55%, transparent), transparent),
+      var(--c-surface-alt);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c-accent) 45%, transparent);
+    overflow: hidden;
+  }
+  [data-composition="vitrine"] .hero-cake .hero-still,
+  [data-composition="vitrine"] .hero-cake .hero-live {
+    inset: auto 0 0 0;
+    aspect-ratio: 1;
+  }
+  [data-composition="vitrine"] .hero-legend {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: end;
+  }
+  [data-composition="vitrine"] .hero-featured {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: start;
+    flex-direction: column;
+  }
+  [data-composition="vitrine"] .hero-copy {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  /* Strawberry Atelier: big type running into a large round of colour behind the cake. */
+  [data-composition="composition"] .hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  [data-composition="composition"] .hero-title.t-hero {
+    font-size: clamp(3rem, min(7.6vw, 11.5svh), 8.5rem);
+    max-width: 12ch;
+    position: relative;
+    z-index: 1;
+  }
+  [data-composition="composition"] .hero-visual::before {
+    content: "";
+    position: absolute;
+    inset: 4% 2% 10%;
+    border-radius: 50%;
+    background: var(--c-surface-alt);
+    z-index: -1;
+  }
+  [data-composition="composition"] .hero-legend {
+    position: absolute;
+    inset-inline-end: 0;
+    bottom: 6%;
+    padding: 1rem 1.25rem;
+    border-radius: var(--r-media);
+    background: var(--c-surface);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Pistachio Garden: the cake first on a soft green ground, words after it. */
+  [data-composition="garden"] .hero-backdrop {
+    background:
+      radial-gradient(40% 55% at var(--garden-x, 28%) 55%, var(--c-surface-alt), transparent 70%),
+      radial-gradient(24% 30% at var(--garden-x2, 8%) 12%, color-mix(in oklab, var(--c-accent) 12%, transparent), transparent 70%);
+  }
+  [dir="rtl"] [data-composition="garden"] .hero-backdrop {
+    --garden-x: 72%;
+    --garden-x2: 92%;
+  }
+  [data-composition="garden"] .hero-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+  [data-composition="garden"] .hero-title.t-hero {
+    font-size: clamp(2.5rem, min(5.6vw, 9.5svh), 6.5rem);
+  }
+  [data-composition="garden"] .hero-visual {
+    order: -1;
+  }
+  [data-composition="garden"] .hero-legend .legend-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  [data-composition="garden"] .hero-legend .legend-item {
+    display: inline-flex;
+    padding: 0.3rem 0.8rem 0.3rem 0.5rem;
+    border-radius: 999px;
+    background: var(--c-surface);
+  }
+
+  /* Royal Celebration: symmetrical, the cake raised on a plinth between its layers and its name. */
+  [data-composition="procession"] .hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-areas:
+      "copy copy copy"
+      "legend cake featured";
+    text-align: center;
+    row-gap: 0;
+  }
+  [data-composition="procession"] .hero-copy {
+    grid-area: copy;
+    display: grid;
+    justify-items: center;
+  }
+  [data-composition="procession"] .hero-title.t-hero {
+    max-width: 18ch;
+    font-size: clamp(2.4rem, min(5vw, 8svh), 5.6rem);
+  }
+  [data-composition="procession"] .hero-actions {
+    justify-content: center;
+  }
+  [data-composition="procession"] .hero-visual {
+    display: contents;
+  }
+  [data-composition="procession"] .hero-cake {
+    grid-area: cake;
+    width: min(32rem, 50svh);
+    justify-self: center;
+  }
+  [data-composition="procession"] .hero-cake::after {
+    content: "";
+    position: absolute;
+    inset: auto 14% 8%;
+    height: 9%;
+    border-radius: 50%;
+    background: var(--c-surface-alt);
+    box-shadow: 0 1px 0 color-mix(in oklab, var(--c-accent) 50%, transparent);
+    z-index: -1;
+  }
+  [data-composition="procession"] .hero-legend {
+    grid-area: legend;
+    justify-self: end;
+    text-align: start;
+  }
+  [data-composition="procession"] .hero-featured {
+    grid-area: featured;
+    justify-self: start;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* Modern Artisan: a working split, the cake on a board with its layer sheet. */
+  [data-composition="workbench"] .hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0;
+    align-items: stretch;
+  }
+  [data-composition="workbench"] .hero-copy {
+    padding-inline-end: clamp(2rem, 5vw, 5rem);
+    border-inline-end: 1px solid var(--c-line);
+    align-self: center;
+  }
+  [data-composition="workbench"] .hero-visual {
+    padding-inline-start: clamp(2rem, 5vw, 5rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 12rem;
+    align-content: center;
+    column-gap: 1.5rem;
+  }
+  [data-composition="workbench"] .hero-cake {
+    background: var(--c-surface);
+    border-radius: var(--r-media);
+  }
+  [data-composition="workbench"] .hero-legend .legend-list {
+    counter-reset: layer;
+  }
+  [data-composition="workbench"] .hero-legend .legend-item {
+    border-bottom: 1px dashed var(--c-line);
+    padding-bottom: 0.4rem;
+  }
+  [data-composition="workbench"] .hero-featured {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The headline's entrance: one moment on page load, shaped by the theme. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero-title {
+    animation: vl-title 1.1s var(--ease) both;
+  }
+  .hero-sub,
+  .hero-actions {
+    animation: vl-fade 0.9s var(--ease) 0.35s both;
+  }
+  [data-theme="noir"] .hero-title {
+    animation-name: vl-mask;
+  }
+  [data-theme="royal"] .hero-title {
+    animation-name: vl-curtain;
+  }
+}
+@keyframes vl-title {
+  from {
+    opacity: 0;
+    transform: translateY(0.25em);
+  }
+}
+@keyframes vl-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes vl-mask {
+  from {
+    clip-path: inset(0 0 100% 0);
+    transform: translateY(0.15em);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes vl-curtain {
+  from {
+    clip-path: inset(0 50% 0 50%);
+    opacity: 0.4;
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* ——— Section heads ——— */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+.section-head-center {
+  justify-content: center;
+  text-align: center;
+}
+.section-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+  white-space: nowrap;
+}
+.section-link:hover {
+  color: var(--c-accent);
+}
+[data-mode="dark"] .section-link:hover {
+  color: var(--c-highlight);
+}
+
+/* ——— Collections ——— */
+.collections {
+  margin-top: clamp(2rem, 4vw, 3.5rem);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: clamp(1rem, 2.5vw, 2rem);
+}
+.collection-link {
+  display: grid;
+  gap: 1rem;
+}
+.collection-frame {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  background: var(--c-surface-alt);
+  overflow: hidden;
+}
+.collection-frame picture,
+.collection-frame img {
+  width: 100%;
+  height: 100%;
+}
+.collection-frame img {
+  padding: 10%;
+  transition: transform 0.9s var(--ease);
+}
+.collection-link:hover .collection-frame img {
+  transform: scale(1.05);
+}
+.collection-desc {
+  display: block;
+  margin-top: 0.35rem;
+}
+
+[data-layout="filmstrip"] .collections {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(16rem, 24rem);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 1rem;
+}
+[data-layout="filmstrip"] .collection {
+  scroll-snap-align: start;
+}
+[data-layout="filmstrip"] .collection-frame {
+  aspect-ratio: 3 / 4;
+  background: radial-gradient(70% 50% at 50% 40%, color-mix(in oklab, var(--c-accent) 16%, var(--c-surface)), var(--c-surface));
+  border-block: 1px solid var(--c-line);
+}
+[data-layout="arches"] .collection-frame {
+  border-radius: 50% 50% 0 0 / 30% 30% 0 0;
+}
+[data-layout="arches"] .collection-text {
+  text-align: center;
+}
+[data-layout="blobs"] .collection:nth-child(4n + 1) .collection-frame {
+  border-radius: 58% 42% 55% 45% / 48% 55% 45% 52%;
+}
+[data-layout="blobs"] .collection:nth-child(4n + 2) .collection-frame {
+  border-radius: 45% 55% 40% 60% / 55% 45% 55% 45%;
+}
+[data-layout="blobs"] .collection:nth-child(4n + 3) .collection-frame {
+  border-radius: 52% 48% 60% 40% / 42% 58% 42% 58%;
+}
+[data-layout="blobs"] .collection:nth-child(4n + 4) .collection-frame {
+  border-radius: 40% 60% 48% 52% / 60% 40% 60% 40%;
+}
+[data-layout="blobs"] .collection-frame {
+  aspect-ratio: 1;
+}
+[data-layout="plinths"] .collection-frame {
+  background: none;
+  aspect-ratio: 1;
+}
+[data-layout="plinths"] .collection-frame::before {
+  content: "";
+  position: absolute;
+  inset: auto 8% 6%;
+  height: 22%;
+  border-radius: 50%;
+  background: var(--c-surface-alt);
+}
+[data-layout="plinths"] .collection-frame img {
+  position: relative;
+  padding: 4% 8% 14%;
+}
+[data-layout="plinths"] .collection-text {
+  text-align: center;
+}
+@media (min-width: 768px) {
+  [data-layout="tiers"] .collection:nth-child(even) {
+    margin-top: 3rem;
+  }
+}
+[data-layout="tiers"] .collection-frame {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c-accent) 40%, transparent);
+}
+[data-layout="tiers"] .collection-text {
+  text-align: center;
+}
+[data-layout="grid"] .collections {
+  gap: 0;
+  border-top: 1px solid var(--c-line);
+  border-inline-start: 1px solid var(--c-line);
+}
+[data-layout="grid"] .collection {
+  border-bottom: 1px solid var(--c-line);
+  border-inline-end: 1px solid var(--c-line);
+  padding: 1.25rem;
+}
+[data-layout="grid"] .collection-frame {
+  background: none;
+  aspect-ratio: 1;
+}
+
+/* ——— Flavours ——— */
+.flavour-link {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+}
+.flavour-chip {
+  display: block;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, var(--light), var(--base) 55%, var(--deep));
+}
+.flavour-name {
+  font-family: var(--ff-display);
+  font-size: 1.2rem;
+  line-height: 1.25;
+}
+.flavour-note {
+  color: var(--c-ink-muted);
+}
+.flavour-link:hover .flavour-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+.flavour-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: 2rem 1.5rem;
+}
+
+/* Noir: dark rounds, each lit like a truffle. */
+[data-layout="orbit"] .flavour-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 45%), 1fr));
+  text-align: center;
+}
+[data-layout="orbit"] .flavour-link {
+  justify-items: center;
+}
+[data-layout="orbit"] .flavour-chip {
+  width: 5.5rem;
+  height: 5.5rem;
+  box-shadow: 0 18px 30px -18px var(--base);
+}
+[data-layout="orbit"] .flavour-note {
+  display: none;
+}
+/* Parisian: a two-column index with hairlines. */
+[data-layout="index"] .flavour-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
+  gap: 0 3rem;
+}
+[data-layout="index"] .flavour-link {
+  grid-template-columns: 1.25rem 11rem 1fr;
+  align-items: baseline;
+  gap: 1rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--c-line);
+}
+[data-layout="index"] .flavour-chip {
+  width: 0.8rem;
+  height: 0.8rem;
+}
+/* Strawberry: tall colour tiles. */
+[data-layout="swatches"] .flavour-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 45%), 1fr));
+  gap: 0.75rem;
+}
+[data-layout="swatches"] .flavour-link {
+  min-height: 12rem;
+  padding: 1.1rem;
+  border-radius: var(--r-media);
+  background: var(--base);
+  color: var(--light);
+  align-content: end;
+}
+[data-layout="swatches"] .flavour-note {
+  color: inherit;
+  opacity: 0.85;
+}
+[data-layout="swatches"] .flavour-chip {
+  display: none;
+}
+[data-layout="swatches"] .flavour:nth-child(3n + 2) .flavour-link {
+  background: var(--light);
+  color: var(--deep);
+}
+/* Pistachio: soft pills that wrap like a planted bed. */
+[data-layout="garden"] .flavour-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+[data-layout="garden"] .flavour-link {
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1.25rem 0.5rem 0.5rem;
+  border-radius: 999px;
+  background: var(--c-surface);
+}
+[data-layout="garden"] .flavour-chip {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+[data-layout="garden"] .flavour-note {
+  display: none;
+}
+/* Royal: ribbons of colour. */
+[data-layout="ribbons"] .flavour-list {
+  grid-template-columns: repeat(auto-fill, minmax(min(28rem, 100%), 1fr));
+  gap: 0.5rem 2rem;
+}
+[data-layout="ribbons"] .flavour-link {
+  grid-template-columns: 4rem 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 1.25rem;
+  align-items: center;
+}
+[data-layout="ribbons"] .flavour-chip {
+  grid-row: span 2;
+  width: 4rem;
+  height: 2.5rem;
+  border-radius: 0;
+  background: linear-gradient(90deg, var(--deep), var(--base) 40%, var(--light) 70%, var(--accent));
+  clip-path: polygon(0 0, 100% 0, 88% 50%, 100% 100%, 0 100%);
+}
+[dir="rtl"] [data-layout="ribbons"] .flavour-chip {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 12% 50%);
+}
+/* Artisan: a recipe table. */
+[data-layout="table"] .flavour-list {
+  grid-template-columns: 1fr;
+  gap: 0;
+  border-top: 1px solid var(--c-ink);
+}
+[data-layout="table"] .flavour-link {
+  grid-template-columns: 2rem minmax(9rem, 14rem) 1fr;
+  align-items: baseline;
+  gap: 1.25rem;
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--c-line);
+}
+[data-layout="table"] .flavour-chip {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 2px;
+}
+
+/* ——— Signature ——— */
+.signature-grid {
+  display: grid;
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+@media (min-width: 1024px) {
+  .signature-grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+}
+.signature-visual picture,
+.signature-visual img {
+  width: 100%;
+  aspect-ratio: 1;
+}
+[data-theme="noir"] .signature-visual {
+  background: radial-gradient(50% 45% at 50% 50%, color-mix(in oklab, var(--c-accent) 14%, transparent), transparent 70%);
+}
+
+/* ——— Builder teaser, weddings, kitchen ——— */
+.builder-teaser {
+  background: var(--c-surface);
+}
+.builder-grid,
+.weddings-grid {
+  display: grid;
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+@media (min-width: 1024px) {
+  .builder-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+  .weddings-grid {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  }
+}
+.builder-points {
+  display: grid;
+  gap: 0.6rem;
+}
+.builder-points li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+.builder-points li::before {
+  content: "";
+  flex: none;
+  width: 1.25rem;
+  height: 1px;
+  background: var(--c-accent);
+  transform: translateY(-0.3em);
+}
+.builder-visual img,
+.weddings-visual img {
+  width: 100%;
+  aspect-ratio: 1;
+}
+.weddings {
+  background: var(--c-surface-alt);
+}
+.atelier-grid {
+  display: grid;
+  gap: 2rem;
+}
+@media (min-width: 1024px) {
+  .atelier-grid {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  }
+}
+.atelier-body {
+  font-size: clamp(1.35rem, 2.4vw, 2.1rem);
+  line-height: 1.35;
+  max-width: 34ch;
+  text-wrap: pretty;
+}
+
+/* ——— Gallery ——— */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+@media (min-width: 768px) {
+  .gallery-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.gallery-item {
+  aspect-ratio: 1;
+}
+
+/* ——— Newsletter ——— */
+.newsletter {
+  background: var(--c-ink);
+  color: var(--c-ground);
+}
+.newsletter .lede,
+.newsletter .muted {
+  color: color-mix(in oklab, var(--c-ground) 75%, transparent);
+}
+[data-mode="dark"] .newsletter {
+  background: var(--c-surface-alt);
+  color: var(--c-ink);
+}
+[data-mode="dark"] .newsletter .lede,
+[data-mode="dark"] .newsletter .muted {
+  color: var(--c-ink-muted);
+}
+.newsletter-grid {
+  display: grid;
+  gap: 2rem;
+  align-items: end;
+}
+@media (min-width: 1024px) {
+  .newsletter-grid {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  }
+}
+
+/* ——— Scroll story ——— */
+.story {
+  padding-block: clamp(4rem, 9vw, 8rem);
+  background: var(--c-surface);
+}
+.story-grid {
+  display: grid;
+  gap: 2.5rem;
+}
+.story-stages {
+  display: grid;
+  gap: 1.75rem;
+  counter-reset: stage;
+}
+.story-count {
+  color: var(--c-ink-muted);
+}
+.story-visual {
+  position: relative;
+  aspect-ratio: 1;
+}
+.story-still,
+.story-still img,
+.story-live {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.story-live {
+  opacity: 0;
+  transition: opacity 0.8s var(--ease);
+}
+.story-visual[data-live="true"] .story-live {
+  opacity: 1;
+}
+.story-visual[data-live="true"] .story-still {
+  opacity: 0;
+}
+.story-progress {
+  margin-top: 2.5rem;
+  height: 1px;
+  background: var(--c-line);
+  max-width: 20rem;
+}
+.story-progress span {
+  display: block;
+  height: 100%;
+  background: var(--c-ink);
+  transform-origin: var(--origin, left);
+  transition: transform 0.5s var(--ease);
+}
+[dir="rtl"] .story-progress span {
+  --origin: right;
+}
+
+/* Large screens with motion allowed: pinned while the cake is built. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .story {
+    height: 480vh;
+    padding-block: 0;
+  }
+  .story-sticky {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    display: grid;
+    align-items: center;
+  }
+  .story-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: center;
+  }
+  .story-visual {
+    aspect-ratio: auto;
+    height: min(82svh, 52rem);
+  }
+  .story[data-motion="true"] .story-stages {
+    grid-template-areas: "stage";
+  }
+  .story[data-motion="true"] .story-stage {
+    grid-area: stage;
+    transition:
+      opacity 0.5s var(--ease),
+      transform 0.6s var(--ease),
+      visibility 0s linear 0.5s;
+  }
+  .story[data-motion="true"] .story-stage[data-active="false"] {
+    opacity: 0;
+    transform: translateY(0.75rem);
+    visibility: hidden;
+  }
+  .story[data-motion="true"] .story-stage[data-active="true"] {
+    transition-delay: 0s;
+  }
+}

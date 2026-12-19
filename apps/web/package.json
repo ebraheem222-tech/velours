@@ -1,0 +1,36 @@
+{
+  "name": "@velours/web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Velours storefront (Next.js).",
+  "scripts": {
+    "dev": "next dev -p 3050",
+    "build": "next build",
+    "start": "next start -p 3050",
+    "typecheck": "next typegen && tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@hookform/resolvers": "7.0.22",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "@tanstack/react-query": "5.108.8",
+    "@velours/shared": "1.0.0",
+    "gsap": "3.15.1",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "7.93.0",
+    "three": "0.187.0",
+    "zod": "4.6.7",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.5"
+  }
+}

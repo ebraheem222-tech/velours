@@ -1,0 +1,28 @@
+node_modules/
+.next/
+.next-*/
+dist/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+
+# Local data: database files, uploads, dev mail outbox, staff sign-in notes
+.data/
+
+# Secrets
+.env
+.env.local
+.env.*.local
+apps/*/.env
+apps/*/.env.local
+
+# Generated Prisma client
+apps/api/src/generated/
+
+# Rendered asset scratch output
+scripts/.render-tmp/
+
+# Speed measurements (npm run measure)
+web-vitals.json
