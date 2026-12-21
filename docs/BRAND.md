@@ -345,6 +345,8 @@ never move.
   the lean of a card towards the pointer has no counterpart. The film has no cinema bars on phones, where
   its captions stand, and the layers of the hero's cake are a list there.
 - Pressing a card carries its cake across to the product page.
+- However fast the page is thrown up or down, the film shows whole pictures only, never one stretched to
+  where the camera has got to (`three/leash.ts`).
 - Visitors whose device asks for reduced motion get none of it; nothing is lost but the movement.
 - Never animate prices, totals, form errors or anything a customer must read in a hurry.
 

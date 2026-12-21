@@ -13,7 +13,9 @@ import type { Reflector } from "three/examples/jsm/objects/Reflector.js";
  *   device has time for (Projector.tsx). Nobody waits for a picture that is not finished.
  * - Every picture shown is made: `show` takes the last finished one and moves each pixel along
  *   (dx, dy) to where the camera is at this very moment. That costs next to nothing, so it happens at
- *   every beat of the screen, evenly, however long the next picture takes.
+ *   every beat of the screen, evenly, however long the next picture takes. It only works for a short
+ *   way: what the picture does not show, the side of a cake or the curtain behind it, cannot be made
+ *   up. `away` tells how far the camera has gone, and Projector.tsx keeps it close.
  *
  * Between the scene and the screen are also the lens (what is out of focus, the glow around bright
  * things, darker corners) and the grade (tone, colour, grain).
@@ -31,6 +33,17 @@ export const ALONE = 30;
 /** Steps of one picture. */
 export const STEPS = 8;
 
+/** Points about the cake, near and far, high and low: how they move tells how the picture does. */
+const MARKS = [
+  [1.1, 0, 0],
+  [-1.1, 0, 0],
+  [0, 0, 1.1],
+  [1.1, 1.1, 0],
+  [-1.1, 1.1, 0],
+  [0, 1.1, 1.1],
+  [0, 1.1, -1.1],
+] as const;
+
 /** What the passes need to know about the lens. */
 export interface Lens {
   focus: number;
@@ -45,7 +58,7 @@ varying vec2 uv0;
 uniform sampler2D now, depth, before;
 uniform vec2 low, full, shift;
 uniform mat4 toBefore;
-uniform float fresh;
+uniform float fresh, haste;
 // Bright points are held back while mixing, or they would flicker.
 vec3 hold(vec3 c) { c = min(c, vec3(24.0)); c /= 1.0 + max(c.r, max(c.g, c.b)); return vec3(dot(c, vec3(0.25, 0.5, 0.25)), c.r - c.b, c.g - 0.5 * (c.r + c.b)); }
 vec3 free_(vec3 y) { float t = y.x - 0.5 * y.z; vec3 c = max(vec3(0.0), vec3(t + 0.5 * y.y, y.x + 0.5 * y.z, t - 0.5 * y.y)); return c / max(0.04, 1.0 - max(c.r, max(c.g, c.b))); }
@@ -79,10 +92,12 @@ void main() {
   vec3 c = sum / n;
   if (fresh > 0.5 || there != clamp(there, 0.0, 1.0)) { gl_FragColor = vec4(free_(c), 1.0); return; }
   // What was there before counts only as far as it could be there now.
-  vec3 h = hold(was(there)), off = (h - mean) / max(spread * mix(1.7, 1.1, clamp(length(move * full) / 16.0, 0.0, 1.0)), vec3(0.002));
+  vec3 h = hold(was(there)), off = (h - mean) / max(spread * mix(mix(1.7, 1.1, clamp(length(move * full) / 16.0, 0.0, 1.0)), 0.7, haste), vec3(0.002));
   float over = max(abs(off.x), max(abs(off.y), abs(off.z)));
   if (over > 1.0) h = mean + (h - mean) / over;
-  float share = mix(0.035, 0.15, best) + 0.12 * clamp(over - 1.0, 0.0, 1.0);
+  // Pieces that fall and layers that come down move by themselves, which (dx, dy) does not know: when the
+  // film runs fast, building on the last picture would leave see-through copies of them behind.
+  float share = mix(mix(0.035, 0.15, best) + 0.12 * clamp(over - 1.0, 0.0, 1.0), 0.85, haste);
   gl_FragColor = vec4(free_(mix(h, c, share)), 1.0);
 }`;
 
@@ -243,8 +258,10 @@ export class Darkroom {
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private eye = new THREE.Camera();
   private way = new THREE.Matrix4();
+  private here = new THREE.Vector3();
+  private there = new THREE.Vector3();
   private passes = {
-    resolve: pass(RESOLVE, { now: value(), depth: value(), before: value(), low: pair(), full: pair(), shift: pair(), toBefore: value(new THREE.Matrix4()), fresh: value(1) }),
+    resolve: pass(RESOLVE, { now: value(), depth: value(), before: value(), low: pair(), full: pair(), shift: pair(), toBefore: value(new THREE.Matrix4()), fresh: value(1), haste: value(0) }),
     lens: pass(LENS, { picture: value(), depth: value(), px: pair(), focus: value(4), soft: value(0), near: value(0.1), far: value(50) }),
     bright: pass(BRIGHT, { picture: value(), px: pair() }),
     down: pass(DOWN, { picture: value(), px: pair() }),
@@ -310,8 +327,11 @@ export class Darkroom {
     gl.autoClear = clear;
   }
 
-  /** One picture of the scene, in STEPS steps. It is shown from the last step on. */
-  *develop(scene: THREE.Scene, camera: THREE.PerspectiveCamera, lens: Lens, mirror: Mirror | null): Generator<void, void> {
+  /**
+   * One picture of the scene, in STEPS steps. It is shown from the last step on. `haste`: how much has
+   * happened in the scene since the last one, from 0 (nothing) to 1 (too much to build on it).
+   */
+  *develop(scene: THREE.Scene, camera: THREE.PerspectiveCamera, lens: Lens, mirror: Mirror | null, haste: number): Generator<void, void> {
     const { gl, passes } = this;
     const next = this.shown === 0 ? 1 : 0;
     const taken = this.taken[next];
@@ -353,6 +373,7 @@ export class Darkroom {
     (r.shift!.value as THREE.Vector2).set(dx, dy);
     if (this.shown >= 0) (r.toBefore!.value as THREE.Matrix4).multiplyMatrices(this.cameras[this.shown]!, this.way.copy(now).invert());
     r.fresh!.value = this.count === 0 || this.shown < 0 ? 1 : 0;
+    r.haste!.value = haste;
     this.draw(passes.resolve, full);
     yield;
 
@@ -400,6 +421,19 @@ export class Darkroom {
     this.cameras[next].copy(now);
     this.shown = next;
     this.count++;
+  }
+
+  /** How far things have moved on the screen since the picture shown was taken, in parts of its height. */
+  away(camera: THREE.PerspectiveCamera): number {
+    if (this.shown < 0) return 0;
+    const now = this.way.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    let most = 0;
+    for (const [x, y, z] of MARKS) {
+      const a = this.here.set(x, y, z).applyMatrix4(now);
+      const b = this.there.set(x, y, z).applyMatrix4(this.cameras[this.shown]!);
+      most = Math.max(most, Math.hypot((a.x - b.x) * camera.aspect, a.y - b.y) / 2);
+    }
+    return most;
   }
 
   /** Shows the last finished picture from where the camera is now. */

@@ -29,7 +29,10 @@ pictures, which is what made bright points flicker.
 
 **History rejection.** The 3×3 neighbourhood gives a mean μ and deviation σ per axis; history outside
 μ ± γσ is pulled towards μ until inside, γ going from 1.7 (still) to 1.1 (moved 16 full-size pixels or
-more). When it had to be pulled, α rises by up to 0.12 so stale history fades faster.
+more). When it had to be pulled, α rises by up to 0.12 so stale history fades faster. Motion vectors come
+from depth and cameras only, so pieces that move by themselves (falling garnish, layers coming down)
+leave see-through copies. `haste`, a smoothstep of the film's progress between two pictures (0.004 to
+0.025), therefore takes γ to 0.7 and α to 0.85: a fast film relies on the new picture nearly alone.
 
 **Reprojection and showing.** `toBefore = (P·V)before · ((P·V)now)⁻¹` maps (uv, z) in clip space to
 where that point was; z is the nearest depth of the cross (`x == 0 || y == 0`), so an edge moves with
@@ -64,7 +67,14 @@ retrying a pace that is just too fast every few seconds.
   two pictures are finished, so the film is "primed" before it is shown), then always `rig(live, …)` and
   `room.show(live, clock.current)`. `metronome.tick(dt)` runs only after that; a pace change resizes
   only when its `size` differs.
-- `begin()` sets the scene for when the picture will be seen: `ahead = metronome.beat * beats * 1.4`,
+- The leash (`apps/web/src/three/leash.ts`, `keepNear`): reprojection cannot invent what the picture does
+  not show, so `room.away(live)` measures how far seven marks about the cake have moved on the screen since
+  the picture was taken (in parts of its height). Beyond `LEASH` (0.03) the view stops there and waits for
+  the next picture; beyond `RUSH` (0.06) that one is finished in the same beat (all `STEPS`), and those
+  beats and the four after them are kept from the Metronome. Without it a page thrown up or down
+  smeared the cake and curtain by up to a third of the screen's height (21 December 2026, Intel UHD).
+- `begin()` sets the scene for the middle of the time the picture will be seen: `ahead = pulse * beats * 1.5`,
+  `pulse` being the running mean of the real gaps (the shortest gap promised too little on a slow card),
   camera at `follow(now, progress.current, ahead)`, then the store's `advance(seconds, false)` runs
   every `useFrame` at that future time while `shown.current` briefly holds the future value.
   Reprojection then covers only the error of the guess.

@@ -4,6 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { Darkroom, STEPS, type Lens, type Mirror } from "./darkroom";
+import { keepNear } from "./leash";
 import { breath, prepare, studio, type Lamp } from "./prepare";
 
 /*
@@ -12,6 +13,10 @@ import { breath, prepare, studio, type Lamp } from "./prepare";
  * few steps at a time. How many is found out while it runs: more where there is time to spare, fewer
  * as soon as the screen has to wait. The camera therefore moves evenly on a slow laptop too; only what
  * moves in the scene itself is renewed less often there.
+ *
+ * Somebody who throws the page up or down sends the camera half round the cake in a moment. Then no
+ * picture may be stretched to where it is: the view stays near the last one (leash.ts), and the next is
+ * finished at once. A few whole pictures look better than many smeared ones.
  */
 
 /** Puts a camera where the story wants it at `progress` (0 to 1), and tells what the lens should do. */
@@ -174,12 +179,22 @@ export function Projector({ running, rig, progress, shown, lens, lamps, strong, 
     const metronome = new Metronome(beat.current, strong);
     let last = performance.now();
     let finished = 0;
+    /** The camera is further away than the last picture reaches. */
+    let hurry = false;
+    /** Beats until the screen has got over it. */
+    let calming = 0;
+    /** Seconds between two beats as they really come. */
+    let pulse = beat.current;
+    /** Where in the film the picture in the making and the finished one were taken. */
+    let making = { progress: 0, seconds: 0 };
+    let made = making;
     shown.current = progress.current;
 
     /** Sets the scene for a little later, when the picture will be seen, and begins to take it. */
     const begin = () => {
-      const beats = STEPS / PACES[metronome.pace]!.steps;
-      const ahead = metronome.beat * beats * 1.4;
+      const beats = hurry ? 1 : STEPS / PACES[metronome.pace]!.steps;
+      // The middle of the time it will be on the screen: it is seen from a little before to a little after.
+      const ahead = pulse * beats * 1.5;
       const [now, seconds] = [shown.current, clock.current + ahead];
       const then = follow(now, progress.current, ahead);
       rig(camera, then, seconds, lens.current);
@@ -187,7 +202,8 @@ export function Projector({ running, rig, progress, shown, lens, lamps, strong, 
       shown.current = then;
       advance(seconds, false);
       shown.current = now;
-      return room.develop(scene, camera, { ...lens.current }, mirror);
+      making = { progress: then, seconds };
+      return room.develop(scene, camera, { ...lens.current }, mirror, THREE.MathUtils.smoothstep(Math.abs(then - made.progress), 0.004, 0.025));
     };
 
     let frame = requestAnimationFrame(function beatOfTheScreen(now) {
@@ -195,23 +211,30 @@ export function Projector({ running, rig, progress, shown, lens, lamps, strong, 
       const dt = Math.max(0, (now - last) / 1000);
       last = now;
       const step = Math.min(dt, 0.1);
+      pulse += (Math.min(dt, 0.05) - pulse) * 0.15;
       clock.current += step;
       shown.current = follow(shown.current, progress.current, step);
+      calming = hurry ? 4 : Math.max(0, calming - 1);
       // The first pictures are taken whole, behind the still one.
-      for (let n = finished < 2 ? STEPS : PACES[metronome.pace]!.steps; n > 0; n--) {
+      for (let n = finished < 2 || hurry ? STEPS : PACES[metronome.pace]!.steps; n > 0; n--) {
         job.current ??= begin();
         if (!job.current.next().done) continue;
         job.current = null;
+        made = making;
         if (++finished === 2) {
           setPrimed(true);
           told.current();
         }
         break;
       }
-      rig(live, shown.current, clock.current, { focus: 0, soft: 0 });
-      live.updateMatrixWorld();
+      hurry = keepNear((part) => {
+        rig(live, made.progress + (shown.current - made.progress) * part, made.seconds + (clock.current - made.seconds) * part, { focus: 0, soft: 0 });
+        live.updateMatrixWorld();
+        return room.away(live);
+      });
       room.show(live, clock.current);
-      if (finished > 2 && metronome.tick(dt) && PACES[metronome.pace]!.size !== shrink.current) {
+      // Beats in which whole pictures were made say nothing about the pace.
+      if (finished > 2 && !calming && metronome.tick(dt) && PACES[metronome.pace]!.size !== shrink.current) {
         shrink.current = PACES[metronome.pace]!.size;
         job.current = null;
         room.resize(Math.round(size.width * dpr), Math.round(size.height * dpr), Math.min(1, (density * shrink.current) / dpr));

@@ -22,7 +22,7 @@ sandbox provider.
 
 ## What the tests cover
 
-199 automatic tests (Vitest) and 37 browser tests (Playwright), all passing on 21 December 2026. On a
+203 automatic tests (Vitest) and 37 browser tests (Playwright), all passing on 21 December 2026. On a
 brand-new database the admin test needs one order to open: run the purchase test first.
 
 | File | Tests | What it proves |
@@ -31,6 +31,7 @@ brand-new database the admin test needs one order to open: run the purchase test
 | `packages/shared/src/shared.test.ts` | 17 | Money without rounding drift, VAT inside prices, shekel formats per language; the order steps staff may take; Israel's time zone across clock changes; permissions; themes and colour overrides; allergen lists; the bakery's own wording laid over the built-in text without changing it (every listed text exists in all three languages) |
 | `packages/shared/src/similarity.test.ts` | 4 | Visual comparison: identical pictures pass every measure; a softened outline fails edge preservation; a colour cast fails ΔE; flicker shows as extra change from frame to frame; Lab colours match the standard |
 | `apps/web/src/graphics/engine.test.ts` | 17 | The graphics engine: frame statistics and the 1% low; the target frame rate from the screen (165 Hz aims at 120); a picture that missed a refresh counts as late, on fast screens too; rests between on-demand pictures are not slow pictures; the cause of late pictures (card, script, page, unknown); the controller lowers render size, not geometry, for shading, script work for the script, nothing when the page is to blame; it undoes a step that did not help, learns, tries an unknown cause, judges by the card's time over several reports against the earlier swing, acts on two late reports in a row, waits longer after each failure and gives up after three, keeps very visible steps for below 55 fps, comes back up only after calm reports |
+| `apps/web/src/three/leash.test.ts` | 4 | The film's view stays near its last finished picture: all the way while the picture carries, never further than it does however far and curved the camera's path, and the next picture is hurried only in a rush |
 | `packages/shared/src/themes-contrast.test.ts` | 64 | Every theme's text, secondary text, button and link colours reach 4.5:1 on the surfaces they are used on |
 | `apps/api/test/purchase.test.ts` | 4 | A whole purchase: bag, server-side prices, test payment, confirmation; a stranger cannot read the order; empty bag, missing address and unaccepted terms are refused |
 | `apps/api/test/pricing.test.ts` | 6 | Discount codes (percentage, minimum order, one use), gift cards (partial use, balance), delivery areas and fees, closed days, and two customers racing for the last kitchen place (one gets it, the other a clear refusal) |
