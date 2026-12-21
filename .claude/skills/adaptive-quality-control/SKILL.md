@@ -20,7 +20,7 @@ description: Turn a scene's quality knobs (render size, shadows, detail, particl
   ≤ 0.7 of before, or p95 by ≥ 15 %. A step that did not help is undone and its knob held for 20
   reports, doubling with each failure, and not tried again in the visit after three, so it cannot
   return as a hitch every few seconds. The controller learns (`gpuKind` = fragment or vertex,
-  `unknownIsGpu`) and the next step follows what it learnt, the same rule as the film's `Metronome`
+  `unknownIsGpu`) and the next step follows what it learnt, the same rule as the film's `Pacer`
   ("if slowing down did not help, something else is busy").
 - **Hysteresis.** Down: two late reports in a row (`downAfter`). Up: `patience` (5) calm reports in
   a row, with ≥ 35 % of the budget spare when the card's time is known, or every picture on time.

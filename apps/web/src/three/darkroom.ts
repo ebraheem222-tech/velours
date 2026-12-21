@@ -77,6 +77,10 @@ void main() {
   vec3 sum = vec3(0.0), mean = vec3(0.0), square = vec3(0.0);
   float n = 0.0, best = 0.0, z = 1.0;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+#ifdef LEAN
+    // Without the corners: they weigh least, and reading is what this costs on built-in graphics.
+    if (x != 0 && y != 0) continue;
+#endif
     vec2 s = base + vec2(x, y), d = s - p;
     vec3 c = hold(texture2D(now, s / low).rgb);
     float w = exp(-2.29 * dot(d, d));
@@ -85,8 +89,13 @@ void main() {
     // An edge moves with what stands in front.
     if (x == 0 || y == 0) z = min(z, texture2D(depth, s / low).r);
   }
-  mean /= 9.0;
-  vec3 spread = sqrt(max(vec3(0.0), square / 9.0 - mean * mean));
+#ifdef LEAN
+  const float READ = 5.0;
+#else
+  const float READ = 9.0;
+#endif
+  mean /= READ;
+  vec3 spread = sqrt(max(vec3(0.0), square / READ - mean * mean));
   vec4 q = toBefore * vec4(vec3(uv0, z) * 2.0 - 1.0, 1.0);
   vec2 there = q.xy / q.w * 0.5 + 0.5, move = there - uv0;
   vec3 c = sum / n;
@@ -275,6 +284,7 @@ export class Darkroom {
     /** Whether the lens pulls focus. */
     private focusing: boolean,
   ) {
+    if (!focusing) this.passes.resolve.defines = { LEAN: "" };
     this.quad.frustumCulled = false;
     this.stage.add(this.quad);
   }

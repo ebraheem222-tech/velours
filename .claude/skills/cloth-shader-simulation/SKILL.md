@@ -117,7 +117,7 @@ if (opening || stirred) {
 - Calling `getProgramParameter(…, LINK_STATUS)` straight after linking: it stalls until compiled.
 - Removing `data-wait` handling: the still curtain would open and then be replaced by a closed one.
 - Frame-rate-dependent decay (`force *= 0.97` per frame): the hand fades twice as fast at 120 Hz.
-- Letting thrift recover upward without a probe: it would oscillate (the film's Metronome shows how).
+- Letting thrift recover upward without a probe: it would oscillate (the film's Pacer shows how).
 - Retrying after context loss in a loop; the still curtain is the designed answer.
 
 ## Validation rules

@@ -22,7 +22,7 @@ sandbox provider.
 
 ## What the tests cover
 
-203 automatic tests (Vitest) and 37 browser tests (Playwright), all passing on 21 December 2026. On a
+209 automatic tests (Vitest) and 37 browser tests (Playwright), all passing on 21 December 2026. On a
 brand-new database the admin test needs one order to open: run the purchase test first.
 
 | File | Tests | What it proves |
@@ -32,6 +32,7 @@ brand-new database the admin test needs one order to open: run the purchase test
 | `packages/shared/src/similarity.test.ts` | 4 | Visual comparison: identical pictures pass every measure; a softened outline fails edge preservation; a colour cast fails ΔE; flicker shows as extra change from frame to frame; Lab colours match the standard |
 | `apps/web/src/graphics/engine.test.ts` | 17 | The graphics engine: frame statistics and the 1% low; the target frame rate from the screen (165 Hz aims at 120); a picture that missed a refresh counts as late, on fast screens too; rests between on-demand pictures are not slow pictures; the cause of late pictures (card, script, page, unknown); the controller lowers render size, not geometry, for shading, script work for the script, nothing when the page is to blame; it undoes a step that did not help, learns, tries an unknown cause, judges by the card's time over several reports against the earlier swing, acts on two late reports in a row, waits longer after each failure and gives up after three, keeps very visible steps for below 55 fps, comes back up only after calm reports |
 | `apps/web/src/three/leash.test.ts` | 4 | The film's view stays near its last finished picture: all the way while the picture carries, never further than it does however far and curved the camera's path, and the next picture is hurried only in a rush |
+| `apps/web/src/three/pacer.test.ts` | 6 | How the film's work is spread over the screen's beats, on made-up devices: a picture at every beat on a quick card, not slowed by whatever else holds the page up, about 40 a second on laptop graphics, smaller rather than later when the card is busy, and never old pictures for an even screen's sake |
 | `packages/shared/src/themes-contrast.test.ts` | 64 | Every theme's text, secondary text, button and link colours reach 4.5:1 on the surfaces they are used on |
 | `apps/api/test/purchase.test.ts` | 4 | A whole purchase: bag, server-side prices, test payment, confirmation; a stranger cannot read the order; empty bag, missing address and unaccepted terms are refused |
 | `apps/api/test/pricing.test.ts` | 6 | Discount codes (percentage, minimum order, one use), gift cards (partial use, balance), delivery areas and fees, closed days, and two customers racing for the last kitchen place (one gets it, the other a clear refusal) |
@@ -89,6 +90,18 @@ under 2.5 s, CLS under 0.1, INP under 200 ms.
 
 On a phone on ordinary 4G (70 ms round trips, 12 Mbit/s, the same slower processor) every page
 paints its main picture or words within 0.4 to 0.7 s (flavours 1.0 s), Arabic as fast as English.
+
+What changed on 21 December, in the evening (the film stood still between jumps on a laptop):
+
+- The film showed only 13 to 17 new pictures a second on Intel UHD graphics (10 to 14 with other windows
+  using the card) and 18 to 36 on an RTX 2060, although the cards need 16 and 2.4 ms for one. Its pace
+  keeper took every late beat of the page for its own fault and spread each picture over up to eight
+  beats. It now counts pictures first (`apps/web/src/three/pacer.ts`): 34 to 44 on Intel, 25 to 30 on a
+  busy one, 132 to 157 on the RTX (165 Hz screen, 1900×940, a scroll through the film in 6 s). On Intel
+  the camera moves with those pictures, about 41 times a second instead of 50 to 160.
+- Blending pictures reads five samples instead of nine on built-in graphics: a third less time for the
+  dearest step, the same look side by side.
+- Thrown up or down, the page no longer smears the cake (`three/leash.ts`).
 
 What changed on 21 December, second round (pictures and the 3D film):
 
@@ -217,7 +230,7 @@ What it shows:
   the view as it is, at 118 pictures a second. An earlier version of the controller kept that useless
   step after one lucky report and stuttered at every change (1% low 75 → 40 fps); the judging was
   made statistical because of it.
-- The film and the curtain keep their own pacing (the film's `Metronome`, the curtain's own), so
+- The film and the curtain keep their own pacing (the film's `Pacer`, the curtain's own), so
   their two runs differ only by chance: the film's pictures of the two runs differ by SSIM 0.92 to
   0.96 because its dust and light move with time. That is the noise between two identical runs, not
   an effect of the engine.

@@ -35,7 +35,7 @@ description: Measure frame time against a 120/90/60/30 fps budget and find out W
 - `apps/web/src/three/AdaptiveQuality.tsx`: a `useFrame(…, -1000)` callback marks the start of each
   picture, a wrapper around `gl.render` times every render of it (contact shadows render too), and
   `addAfterEffect` closes the picture and feeds the budget.
-- The film keeps its own pacing (`Metronome` in `apps/web/src/three/Projector.tsx`), which uses the
+- The film keeps its own pacing (`Pacer` in `apps/web/src/three/pacer.ts`), which uses the
   same idea: the late share over 48 beats.
 
 ## Supported technologies

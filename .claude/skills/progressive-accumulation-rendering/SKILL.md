@@ -1,6 +1,6 @@
 ---
 name: progressive-accumulation-rendering
-description: How the homepage film builds each picture in steps, accumulates jittered low-resolution samples over time, reprojects the last finished picture to where the camera is now, and paces the work with the Metronome. Use when editing apps/web/src/three/darkroom.ts or Projector.tsx, adding a render pass or step, fixing ghosting, smearing or flicker in the film, or when the film stutters or wastes time on slow or fast devices.
+description: How the homepage film builds each picture in steps, accumulates jittered low-resolution samples over time, reprojects the last finished picture to where the camera is now, and paces the work with the Pacer. Use when editing apps/web/src/three/darkroom.ts, pacer.ts, leash.ts or Projector.tsx, adding a render pass or step, fixing ghosting, smearing or flicker in the film, or when the film stutters or wastes time on slow or fast devices.
 ---
 
 # Progressive accumulation and temporal reprojection
@@ -40,19 +40,27 @@ what stands in front. History is read with a 5-tap Catmull-Rom (`was`): bilinear
 little more every picture. SHOW asks the inverse question (which point of the finished picture lands
 here now?) and solves it by fixed-point iteration, two steps: at ← at + uv − project(at).
 
-**Late-frame ratio.** The Metronome keeps the shortest gap seen (×1.02, gaps under 4 ms ignored) as the
-beat, and over 48 gaps counts L = (gaps longer than 1.6 beats) / 48.
+**Late-frame ratio.** The Pacer (`pacer.ts`) keeps the shortest gap seen (×1.02, gaps under 4 ms ignored) as
+the beat, and over 48 gaps counts L = (gaps longer than 1.6 beats, or than 13.5 ms on a faster screen) / 48.
+
+**Even beats against new pictures.** With G seconds of graphics card for a picture, S to show one and k beats
+per picture, a gap is about S + G / k and a picture's period k·S + G: spreading the work makes the camera
+more even and the scene older. The eye forgives 40 even pictures a second, not 5 a second behind a camera at
+165. So the period is bounded (`LONGEST`, 36 ms on average) and only then evenness counts.
 
 **Why a probe beats guessing.** A late frame has two causes that look the same from `dt` alone: the
-film's own work, or something else (layout, another tab, garbage collection, heat). A controller that
-always slows down ratchets to the slowest pace for causes it cannot fix. The Metronome intervenes and
-watches: after slowing it remembers L; if the next window is still late (L > 0.1) and L > 0.7 × the
-remembered value, slowing did not help, so it undoes the step and holds for 30 windows (1440 beats).
-A one-step experiment on the live device beats any model of it.
+film's own work, or something else (layout, another window, garbage collection, heat). A controller that
+always slows down ratchets to the slowest pace for causes it cannot fix; the film's first one did, down to a
+step a beat on a card that makes a whole picture in 2.5 ms. The Pacer intervenes and watches: after
+spreading the work wider it remembers L; if the next window is still late (L > 0.1) and L > 0.7 × the
+remembered value, it did not help, so it undoes the step and holds for 30 windows (1440 beats).
 
-**Speeding up with back-off.** It speeds up after `patience` windows in a row with L < 0.03; patience
-starts at 12 and doubles each time. The gap between 0.1 and 0.03 is hysteresis; the doubling stops it
-retrying a pace that is just too fast every few seconds.
+**Closer together with back-off.** It tries fewer beats per picture after `patience` windows in a row with
+L < 0.03; patience starts at 4 and doubles each time, up to 64. The gap between 0.1 and 0.03 is hysteresis.
+
+**Size last.** Only when nothing is spread any more and the mean period is still above 42 ms is the card
+itself too busy (other windows use it too): then pictures are taken in the next of `SIZES` (scene 0.8 and 0.64,
+the finished picture 0.85 and 0.7), kept if the period falls by a tenth within 30 pictures, else undone.
 
 ## How this project does it
 
@@ -61,25 +69,24 @@ retrying a pace that is just too fast every few seconds.
   into `kept`, LENS (only when `focusing`, a strong GPU), the glow chain (BRIGHT, DOWN ×4, UP ×4), then
   GRADE into `done[next]`, recording the camera. Two of everything (`taken`, `done`, `cameras`) so the
   picture on screen is never the one being made. `resize()` drops history (`count = 0`, `shown = -1`).
-- `apps/web/src/three/Projector.tsx`: `PACES` (`{ steps, size }`: 8, 4, 2, 2 and 1 steps per beat, the
-  last two at size 0.8, so from a picture at every beat down to one in eight), `Metronome`, `Projector`.
-- At each beat the loop runs `PACES[metronome.pace].steps` steps of the current job (all `STEPS` until
+- `apps/web/src/three/pacer.ts`: `Pacer`, plain numbers in and out, tested on made-up devices in
+  `pacer.test.ts`. `beats` (1, 2 or 4 per picture), `size` (an index of `SIZES`), `pulse` (mean gap).
+- At each beat `Projector.tsx` runs `STEPS / pacer.beats` steps of the current job (all `STEPS` until
   two pictures are finished, so the film is "primed" before it is shown), then always `rig(live, …)` and
-  `room.show(live, clock.current)`. `metronome.tick(dt)` runs only after that; a pace change resizes
+  `room.show(live, clock.current)`. `pacer.tick(dt, counts)` runs before that, `pacer.made(seconds)` at every finished picture; it resizes
   only when its `size` differs.
 - The leash (`apps/web/src/three/leash.ts`, `keepNear`): reprojection cannot invent what the picture does
   not show, so `room.away(live)` measures how far seven marks about the cake have moved on the screen since
   the picture was taken (in parts of its height). Beyond `LEASH` (0.03) the view stops there and waits for
   the next picture; beyond `RUSH` (0.06) that one is finished in the same beat (all `STEPS`), and those
-  beats and the four after them are kept from the Metronome. Without it a page thrown up or down
+  beats and the four after them are kept from the Pacer. Without it a page thrown up or down
   smeared the cake and curtain by up to a third of the screen's height (21 December 2026, Intel UHD).
-- `begin()` sets the scene for the middle of the time the picture will be seen: `ahead = pulse * beats * 1.5`,
-  `pulse` being the running mean of the real gaps (the shortest gap promised too little on a slow card),
+- `begin()` sets the scene for the middle of the time the picture will be seen: `ahead = pacer.pulse *
+  pacer.beats * 1.5` (the shortest gap promised too little on a slow card),
   camera at `follow(now, progress.current, ahead)`, then the store's `advance(seconds, false)` runs
   every `useFrame` at that future time while `shown.current` briefly holds the future value.
   Reprojection then covers only the error of the guess.
-- Start pace: `strong ? (quick ? 1 : 0) : quick ? 2 : 1`, with `quick = beat < 0.012` (screens faster
-  than about 83 Hz).
+- It starts with a picture at every beat on a graphics card of its own, and over two beats otherwise.
 
 ## Supported technologies
 
@@ -89,15 +96,17 @@ retrying a pace that is just too fast every few seconds.
 - R3F 9.8 with `frameloop="never"`: there `advance(t)` takes t as the clock's elapsed seconds, and
   `useFrame(() => undefined, 1)` (priority above 0) stops R3F calling `gl.render` by itself.
 - WebGPU: not used. `WebGPURenderer` would need every pass rewritten as TSL node materials (GLSL
-  strings do not run there). The Metronome, the stepping and the maths carry over; WebGPU's optional
+  strings do not run there). The Pacer, the stepping and the maths carry over; WebGPU's optional
   `timestamp-query` could time GPU work directly instead of inferring it from frame gaps.
 
 ## Optimization strategies
 
-- Shrink the cost of a step, not the number of steps: at pace 4 one step must still fit in a beat.
+- Shrink the cost of a step, not the number of steps: the whole picture is often made in one beat. On built-in
+  graphics RESOLVE is the dearest (6.4 of 16 ms); `LEAN` reads five samples there instead of nine (about a
+  third less, the same look: PSNR 36 to 40 dB, edges 0.98 to 0.99 against the full one).
 - Keep the layer order: CAKE first, so the curtain and floor (SET) fail the depth test behind it.
 - Put what is not worth mirroring on AIR; the mirror's camera enables SET only.
-- Prefer fewer new pictures (pace) to smaller ones (size): a size change drops history and softens.
+- Never buy an even camera with old pictures: beyond 36 ms take them smaller instead.
 - Keep shadows manual (`gl.shadowMap.autoUpdate = false`, `needsUpdate = true` once per picture) and
   `gl.debug.checkShaderErrors` off in production: reading driver logs stalls the page.
 
@@ -109,7 +118,7 @@ retrying a pace that is just too fast every few seconds.
   `shown.current` must expect the future value during `begin()`.
 - A hard cut without resetting history: it smears until the history fades. Reset as `resize()` does.
 - Bilinear history, averaging raw HDR, or clipping without the motion-aware γ: blur, fireflies, ghosts.
-- Slowing down on every late window with no probe (a busy tab sinks the film to pace 4), or speeding
+- Slowing down on every late window with no probe (a busy tab sinks the film to a crawl), or speeding
   up with a fixed patience (it oscillates between two paces).
 - A new pass without its own `yield`: it joins the previous step and can overrun the beat.
 
@@ -121,7 +130,7 @@ retrying a pace that is just too fast every few seconds.
    `likeness()` from `apps/api/src/lib/perceptual.ts`; the change must not fall below the floor.
 2. Motion: scroll the homepage at an even 900 px/s (the docs/TESTING.md method), record every rAF gap,
    report p50, p95, p99 and the worst, on built-in graphics and a graphics card, first and later visits.
-3. Pace: log `metronome.pace` in development. Idle, it settles and stays; with a busy tab beside it,
+3. Pace: log `pacer.beats`, `pacer.size` and finished pictures a second. Idle, it settles and stays; with a busy tab beside it,
    it probes once, undoes and holds instead of sinking. Scrub fast across the slice coming out and
    look for trails behind moving edges.
 
@@ -133,12 +142,16 @@ retrying a pace that is just too fast every few seconds.
   driver to prepare the film's materials.
 - docs/TESTING.md, 21 December 2026 (second round): heaviest film picture 244,000 → 171,000 triangles;
   shapes on the graphics card 2.6 → 1.8 MB.
-- No measurement exists of each step's or pace's cost. To measure, wrap each `next()` in
-  `EXT_disjoint_timer_query_webgl2` queries where the browser exposes them, on the devices above.
+- 21 December 2026, 1900×940 at 165 Hz, an ordinary scroll through the film in 6 s (production build, Edge and
+  Chrome without a window, middle of the timer queries of `EXT_disjoint_timer_query_webgl2`). Intel UHD, ms
+  per step: cake and shadow 3.0, set 1.2, mirror 0.9, air 1.4, resolve 6.4 (lean about 4.2), glow 1.6, grade
+  1.9, showing it 1.5. RTX 2060: 2.4 for all, 1.1 of it the lens.
+- New pictures a second, before and after the Pacer: Intel 13 to 17 → 34 to 44; Intel with another program
+  using the card 10 to 14 → 25 to 30; RTX 18 to 36 → 132 to 157.
 
 ## Example
 
-A pacer for another heavy effect, with the same probe and back-off as the film's `Metronome`.
+A pacer for another heavy effect, with the same probe and back-off as the film's `Pacer`.
 
 ```ts
 /** Finds the richest level (0) at which the screen does not wait; if slowing down did not help, goes back and holds. */

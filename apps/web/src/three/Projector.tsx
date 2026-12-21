@@ -5,14 +5,14 @@ import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import * as THREE from "three";
 import { Darkroom, STEPS, type Lens, type Mirror } from "./darkroom";
 import { keepNear } from "./leash";
+import { Pacer, SIZES } from "./pacer";
 import { breath, prepare, studio, type Lamp } from "./prepare";
 
 /*
  * Runs the film. At every beat of the screen it shows a picture: the last finished one, seen from
  * where the camera is at that moment (darkroom.ts). In the time left over it works on the next one, a
- * few steps at a time. How many is found out while it runs: more where there is time to spare, fewer
- * as soon as the screen has to wait. The camera therefore moves evenly on a slow laptop too; only what
- * moves in the scene itself is renewed less often there.
+ * few steps at a time; how many is found out while it runs (pacer.ts). The camera therefore moves evenly on
+ * a slow laptop too; only what moves in the scene itself is renewed less often there.
  *
  * Somebody who throws the page up or down sends the camera half round the cake in a moment. Then no
  * picture may be stretched to where it is: the view stays near the last one (leash.ts), and the next is
@@ -26,69 +26,15 @@ export type Rig = (camera: THREE.PerspectiveCamera, progress: number, seconds: n
 const FOLLOW = 7.5;
 const follow = (from: number, to: number, seconds: number) => from + (to - from) * (1 - Math.exp(-seconds * FOLLOW));
 
-/** From a picture at every beat down to one in eight; the last ones also take it smaller. */
-const PACES = [
-  { steps: STEPS, size: 1 },
-  { steps: 4, size: 1 },
-  { steps: 2, size: 1 },
-  { steps: 2, size: 0.8 },
-  { steps: 1, size: 0.8 },
-];
-
-/** Finds the fastest pace at which the screen does not have to wait for the film. */
-class Metronome {
-  pace: number;
-  private times: number[] = [];
-  /** How late the screen was before the pace was slowed down, while that is being tried out. */
-  private before = 0;
-  private hold = 0;
-  private calm = 0;
-  private patience = 12;
-
-  constructor(
-    /** Seconds between two beats of this screen. */
-    public beat: number,
-    strong: boolean,
-  ) {
-    const quick = beat < 0.012;
-    this.pace = strong ? (quick ? 1 : 0) : quick ? 2 : 1;
-  }
-
-  /** Takes the time since the last beat; true when the pace changes. */
-  tick(dt: number): boolean {
-    if (dt > 0.004) this.beat = Math.min(this.beat, dt * 1.02);
-    this.times.push(dt);
-    if (this.times.length < 48) return false;
-    const late = this.times.filter((t) => t > this.beat * 1.6).length / this.times.length;
-    this.times = [];
-    if (this.hold > 0) this.hold--;
-    const { before } = this;
-    this.before = 0;
-    if (late > 0.1) {
-      this.calm = 0;
-      if (before && late > before * 0.7) {
-        // It did not help, so it is something else that keeps the computer busy: back, and leave it.
-        this.hold = 30;
-        this.pace--;
-        return true;
-      }
-      if (this.hold || this.pace === PACES.length - 1) return false;
-      this.before = late;
-      this.pace++;
-      return true;
-    }
-    this.calm = late < 0.03 ? this.calm + 1 : 0;
-    if (this.calm < this.patience || this.pace === 0) return false;
-    // Time to spare: one faster, and the next try only after twice as long.
-    this.calm = 0;
-    this.patience *= 2;
-    this.pace--;
-    return true;
-  }
+/** Fits the darkroom to the screen's picture (`w` by `h` pixels) and the size pictures are taken in. */
+function fit(room: Darkroom, w: number, h: number, density: number, size: number) {
+  const { scene, picture } = SIZES[size]!;
+  room.resize(Math.round(w * picture), Math.round(h * picture), Math.min(1, (density * scene) / picture));
 }
 
 export function Projector({ running, rig, progress, shown, lens, lamps, strong, density, mirror, place, onReady }: { running: boolean; rig: Rig; /** Where the visitor has scrolled to. */ progress: MutableRefObject<number>; /** Where the film is: it follows with a little weight. Everything in the scene goes by it. */ shown: MutableRefObject<number>; lens: MutableRefObject<Lens>; lamps: Lamp[]; /** A graphics card of its own: the lens pulls focus, too. */ strong: boolean; /** Pixels of the scene for one of the page's, in each direction. */ density: number; mirror: Mirror | null; place: [number, number]; onReady: () => void }) {
-  const { gl, scene, size, advance } = useThree();
+  const { gl, scene, advance } = useThree();
+  const { width, height } = useThree((s) => s.size);
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const dpr = useThree((s) => s.viewport.dpr);
   const dark = useRef<Darkroom | null>(null);
@@ -96,7 +42,8 @@ export function Projector({ running, rig, progress, shown, lens, lamps, strong, 
   const eye = useRef<THREE.PerspectiveCamera | null>(null);
   const job = useRef<Generator<void, void> | null>(null);
   const beat = useRef(1 / 60);
-  const shrink = useRef(1);
+  /** Which of SIZES the pictures are taken in. */
+  const size = useRef(0);
   const clock = useRef(0);
   const [ready, setReady] = useState(false);
   /** The first pictures are taken at once, also off screen, so that it can begin without a wait. */
@@ -113,14 +60,14 @@ export function Projector({ running, rig, progress, shown, lens, lamps, strong, 
       c.fov = 30;
       c.near = 0.3;
       c.far = 30;
-      c.aspect = size.width / Math.max(1, size.height);
+      c.aspect = width / Math.max(1, height);
       // The cake stands beside the words on wide screens and above them on phones.
-      c.setViewOffset(size.width, size.height, (0.5 - place[0]) * size.width, (0.5 - place[1]) * size.height, size.width, size.height);
+      c.setViewOffset(width, height, (0.5 - place[0]) * width, (0.5 - place[1]) * height, width, height);
       c.updateProjectionMatrix();
     }
     job.current = null;
-    dark.current?.resize(Math.round(size.width * dpr), Math.round(size.height * dpr), Math.min(1, (density * shrink.current) / dpr));
-  }, [camera, size.width, size.height, dpr, density, place]);
+    if (dark.current) fit(dark.current, width * dpr, height * dpr, density / dpr, size.current);
+  }, [camera, width, height, dpr, density, place]);
 
   useEffect(() => {
     let alive = true;
@@ -143,7 +90,7 @@ export function Projector({ running, rig, progress, shown, lens, lamps, strong, 
     void (async () => {
       await breath();
       if (!alive) return;
-      room.resize(Math.round(size.width * dpr), Math.round(size.height * dpr), Math.min(1, density / dpr));
+      fit(room, width * dpr, height * dpr, density / dpr, size.current);
       light = await studio(gl, room.film, lamps, strong ? 256 : 128, still);
       if (!alive) return light?.dispose();
       scene.environment = light?.texture ?? null;
@@ -176,15 +123,16 @@ export function Projector({ running, rig, progress, shown, lens, lamps, strong, 
     const room = dark.current;
     const live = eye.current;
     if (!ready || !(running || !primed) || !room || !live) return;
-    const metronome = new Metronome(beat.current, strong);
+    const pacer = new Pacer(beat.current, strong);
+    size.current = pacer.size;
+    fit(room, width * dpr, height * dpr, density / dpr, size.current);
+    let madeAt = 0;
     let last = performance.now();
     let finished = 0;
     /** The camera is further away than the last picture reaches. */
     let hurry = false;
     /** Beats until the screen has got over it. */
     let calming = 0;
-    /** Seconds between two beats as they really come. */
-    let pulse = beat.current;
     /** Where in the film the picture in the making and the finished one were taken. */
     let making = { progress: 0, seconds: 0 };
     let made = making;
@@ -192,9 +140,8 @@ export function Projector({ running, rig, progress, shown, lens, lamps, strong, 
 
     /** Sets the scene for a little later, when the picture will be seen, and begins to take it. */
     const begin = () => {
-      const beats = hurry ? 1 : STEPS / PACES[metronome.pace]!.steps;
       // The middle of the time it will be on the screen: it is seen from a little before to a little after.
-      const ahead = pulse * beats * 1.5;
+      const ahead = pacer.pulse * (hurry ? 1 : pacer.beats) * 1.5;
       const [now, seconds] = [shown.current, clock.current + ahead];
       const then = follow(now, progress.current, ahead);
       rig(camera, then, seconds, lens.current);
@@ -211,16 +158,23 @@ export function Projector({ running, rig, progress, shown, lens, lamps, strong, 
       const dt = Math.max(0, (now - last) / 1000);
       last = now;
       const step = Math.min(dt, 0.1);
-      pulse += (Math.min(dt, 0.05) - pulse) * 0.15;
+      let resized = false;
       clock.current += step;
       shown.current = follow(shown.current, progress.current, step);
       calming = hurry ? 4 : Math.max(0, calming - 1);
+      // Beats in which whole pictures were made say nothing about the pace.
+      pacer.tick(dt, finished > 2 && !calming);
       // The first pictures are taken whole, behind the still one.
-      for (let n = finished < 2 || hurry ? STEPS : PACES[metronome.pace]!.steps; n > 0; n--) {
+      for (let n = finished < 2 || hurry ? STEPS : Math.ceil(STEPS / pacer.beats); n > 0; n--) {
         job.current ??= begin();
         if (!job.current.next().done) continue;
         job.current = null;
         made = making;
+        if (finished > 2 && pacer.made((now - madeAt) / 1000)) {
+          size.current = pacer.size;
+          resized = true;
+        }
+        madeAt = now;
         if (++finished === 2) {
           setPrimed(true);
           told.current();
@@ -233,18 +187,13 @@ export function Projector({ running, rig, progress, shown, lens, lamps, strong, 
         return room.away(live);
       });
       room.show(live, clock.current);
-      // Beats in which whole pictures were made say nothing about the pace.
-      if (finished > 2 && !calming && metronome.tick(dt) && PACES[metronome.pace]!.size !== shrink.current) {
-        shrink.current = PACES[metronome.pace]!.size;
-        job.current = null;
-        room.resize(Math.round(size.width * dpr), Math.round(size.height * dpr), Math.min(1, (density * shrink.current) / dpr));
-      }
+      if (resized) fit(room, width * dpr, height * dpr, density / dpr, size.current);
     });
     return () => {
       cancelAnimationFrame(frame);
       job.current = null;
     };
-  }, [ready, running, primed, rig, scene, camera, advance, strong, density, dpr, size.width, size.height, mirror, lens, progress, shown]);
+  }, [ready, running, primed, rig, scene, camera, advance, strong, density, dpr, width, height, mirror, lens, progress, shown]);
 
   return null;
 }
