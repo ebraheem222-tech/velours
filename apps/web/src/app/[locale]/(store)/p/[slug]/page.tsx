@@ -3,18 +3,21 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ALLERGEN_NAMES, isLocale, pickText, type AllergenKey, type CardStyle, type Locale } from "@velours/shared";
+import { LayerCallouts } from "@/components/home/LayerCallouts";
 import { LayerLegend } from "@/components/home/LayerLegend";
 import { Picture } from "@/components/Picture";
 import { BuyBox } from "@/components/product/BuyBox";
 import { Gallery } from "@/components/product/Gallery";
 import { WishButton } from "@/components/store/CardActions";
-import { ProductCard } from "@/components/store/ProductCard";
+import { flavourColours, ProductCard } from "@/components/store/ProductCard";
 import { Stars } from "@/components/store/Stars";
 import { fmt } from "@/lib/fmt";
 import { formatDate } from "@/lib/format";
-import { messages, type Messages } from "@/lib/messages";
+import { type Messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { pageMeta } from "@/lib/seo";
-import { apiFind, apiGet, getBootstrap, getTheme } from "@/lib/server-api";
+import { layerSpots } from "@/lib/slice";
+import { apiFind, apiGet, getBootstrap, getThemes } from "@/lib/server-api";
 import type { ProductCard as Card, ProductDetail, Review } from "@/lib/types";
 
 type Props = { params: Promise<{ locale: string; slug: string }> };
@@ -45,10 +48,10 @@ export default async function ProductPage({ params }: Props) {
   const p = d.product;
   // The custom cake has its own page.
   if (p.type === "CUSTOM_CAKE") redirect(`/${locale}/build`);
-  const m = messages(locale);
-  const [boot, theme, reviews] = await Promise.all([
+  const m = await getMessages(locale);
+  const [boot, { theme, other }, reviews] = await Promise.all([
     getBootstrap(locale),
-    getTheme(locale),
+    getThemes(locale),
     apiGet<Review[]>(`/api/v1/products/${encodeURIComponent(p.slug)}/reviews`, { locale, revalidate: 60 }).catch(() => [] as Review[]),
   ]);
   const name = pickText(p.name, locale);
@@ -57,12 +60,14 @@ export default async function ProductPage({ params }: Props) {
   const description = t(p.description);
   const story = t(p.story);
 
+  // The store's own pictures let each layer be named on the cake itself.
+  const named = layerSpots(p) !== null;
   return (
-    <div className="product-page">
+    <div className="product-page" style={flavourColours(p)}>
       <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(p, locale, boot.store.demoMode) }} />
       <div className="wrap product-top">
         <div className="product-gallery">
-          <Gallery product={p} look={theme.scene} />
+          <Gallery key={p.id} product={p} look={theme.scene} otherLook={other?.scene} colours={flavourColours(p)} />
         </div>
         <div className="product-info">
           <nav aria-label="Breadcrumb" className="crumbs small muted">
@@ -79,7 +84,7 @@ export default async function ProductPage({ params }: Props) {
           </nav>
           <div className="flex items-start justify-between gap-4">
             <h1 className="display t-1">{name}</h1>
-            <WishButton product={p} className="shrink-0" />
+            <WishButton product={{ id: p.id, slug: p.slug, type: p.type, name: p.name, available: p.available }} className="shrink-0" />
           </div>
           {t(p.subtitle) ? <p className="lede mt-3">{t(p.subtitle)}</p> : null}
           {p.rating && p.rating.count > 0 ? (
@@ -107,11 +112,12 @@ export default async function ProductPage({ params }: Props) {
             </h2>
             <div className="product-inside-grid mt-8">
               {p.hoverImage ? (
-                <div className="media cutout aspect-square">
-                  <Picture media={p.hoverImage} locale={locale} alt={`${name}, ${m.product.viewSection}`} sizes="(min-width: 1024px) 35vw, 90vw" fit="contain" />
+                <div className={`product-cut ${named ? "is-named" : ""}`}>
+                  <Picture media={p.hoverImage} locale={locale} alt={`${name}, ${m.product.viewSection}`} sizes="(min-width: 1024px) 45vw, 90vw" fit="contain" />
+                  {named ? <LayerCallouts product={p} locale={locale} title={m.product.inside} showMm /> : null}
                 </div>
               ) : null}
-              <LayerLegend anatomy={p.anatomy} locale={locale} showMm className="product-legend" />
+              <LayerLegend anatomy={p.anatomy} locale={locale} showMm className={`product-legend ${named ? "has-callouts" : ""}`} />
             </div>
           </section>
         ) : null}

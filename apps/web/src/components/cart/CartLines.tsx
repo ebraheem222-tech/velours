@@ -53,7 +53,7 @@ export function CartLines({ cart, compact, eager = 0 }: { cart: Cart; compact?: 
                   ) : null}
                   {line.inscription ? <p className="small muted">{fmt(m.cart.inscription, { text: line.inscription })}</p> : null}
                 </div>
-                <p className="num shrink-0 text-[0.95rem]">{money(line.lineTotalMinor)}</p>
+                <p className="num shrink-0 text-md">{money(line.lineTotalMinor)}</p>
               </div>
               {line.problem ? <p className="field-error mt-1">{errorText(m, line.problem)}</p> : null}
               <div className="mt-3 flex items-center justify-between gap-3">
@@ -95,7 +95,7 @@ export function CartLines({ cart, compact, eager = 0 }: { cart: Cart; compact?: 
 export function CartTotals({ cart, showDelivery = true }: { cart: Cart; showDelivery?: boolean }) {
   const { m, money, taxLabel } = useStore();
   const row = (label: string, value: string, strong = false) => (
-    <div className={`flex justify-between gap-4 ${strong ? "text-lg font-medium" : "text-[0.95rem]"}`}>
+    <div className={`flex justify-between gap-4 ${strong ? "text-lg font-medium" : "text-md"}`}>
       <dt>{label}</dt>
       <dd className="num">{value}</dd>
     </div>

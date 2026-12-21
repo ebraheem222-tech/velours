@@ -29,6 +29,34 @@ export async function simpleProduct(request: APIRequestContext) {
   throw new Error("no simple product in the catalogue");
 }
 
+/** A guest's unpaid pickup order, placed through the API: a new store has none of its own. */
+export async function placeOrder(request: APIRequestContext) {
+  const { slug } = await simpleProduct(request);
+  const { product } = await (await request.get(`/api/v1/products/${slug}`)).json();
+  const variant = product.variants.find((v: { isDefault: boolean; inStock: boolean }) => v.isDefault && v.inStock) ?? product.variants[0];
+  const origin = new URL((await request.get("/")).url()).origin;
+  const headers = { "X-Velours": "1", Origin: origin };
+  const added = await request.post("/api/v1/cart/items", { headers, data: { productId: product.id, variantId: variant?.id ?? null, quantity: 1, options: {} } });
+  expect(added.status(), await added.text()).toBe(201);
+  const { days } = await (await request.get("/api/v1/checkout/availability?fulfillment=PICKUP&days=35")).json();
+  const day = days.find((d: { open: boolean; slots: { available: boolean }[] }) => d.open && d.slots.some((s) => s.available));
+  const placed = await request.post("/api/v1/checkout", {
+    headers: { ...headers, "Idempotency-Key": `e2e-${uniq()}${uniq()}` },
+    data: {
+      name: "E2E Admin",
+      email: `e2e-${uniq()}@velours.test`,
+      phone: "050-1234567",
+      paymentProvider: "sandbox",
+      acceptTerms: true,
+      locale: "en",
+      fulfillment: "PICKUP",
+      date: day.day,
+      slot: day.slots.find((s: { available: boolean }) => s.available).key,
+    },
+  });
+  expect(placed.status(), await placed.text()).toBe(201);
+}
+
 /** Collects what goes wrong on a page: script errors, failed requests and console errors. */
 export function watchErrors(page: Page) {
   const problems: string[] = [];
@@ -55,3 +83,22 @@ export async function expectNoSidewaysScroll(page: Page) {
 }
 
 export const uniq = () => Math.random().toString(36).slice(2, 8);
+
+/**
+ * Scrolls the homepage down a screen at a time until every section has arrived (they are fetched as
+ * the visitor comes near them), then back to the top.
+ */
+export async function revealHome(page: Page) {
+  for (let i = 0; i < 80; i++) {
+    // In the page itself: a section may arrive between finding its place and scrolling to it.
+    const left = await page.evaluate(() => {
+      const next = document.querySelector(".defer");
+      next?.scrollIntoView({ block: "center", behavior: "instant" });
+      return document.querySelectorAll(".defer").length;
+    });
+    if (left === 0) break;
+    await page.waitForTimeout(300);
+  }
+  await expect(page.locator(".defer")).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+}

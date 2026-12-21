@@ -231,14 +231,19 @@ function SalesChart({ series, fmtMoney }: { series: Dashboard["series"]; fmtMone
     <figure className="m-0">
       <svg viewBox={`0 0 ${W} ${H + 22}`} className="block h-auto w-full" role="img" aria-label={fmtMoney(total)} style={{ direction: "ltr" }}>
         <line x1="0" x2={W} y1={H} y2={H} stroke="var(--a-line)" />
-        <text x="0" y="10" fontSize="11" fill="var(--a-muted)">
-          {fmtMoney(max)}
-        </text>
-        <line x1="0" x2={W} y1="14" y2="14" stroke="var(--a-line)" strokeDasharray="3 4" />
+        {/* The top of the scale only means something once there are sales: "0.01" over an empty chart does not. */}
+        {total > 0 ? (
+          <>
+            <text x="0" y="10" fontSize="11" fill="var(--a-muted)">
+              {fmtMoney(max)}
+            </text>
+            <line x1="0" x2={W} y1="14" y2="14" stroke="var(--a-line)" strokeDasharray="3 4" />
+          </>
+        ) : null}
         {series.map((s, i) => {
           const h = s.revenueMinor > 0 ? Math.max(2, ((H - 16) * s.revenueMinor) / max) : 0;
           return (
-            <rect key={s.day} x={i * (bw + gap)} y={H - h} width={bw} height={h} fill="var(--a-ink)" rx="1.5">
+            <rect key={s.day} x={i * (bw + gap)} y={H - h} width={bw} height={h} fill="var(--a-rose)" rx="1.5">
               <title>{`${dayLabel(s.day, locale)}: ${fmtMoney(s.revenueMinor)} (${s.orders})`}</title>
             </rect>
           );

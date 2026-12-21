@@ -10,6 +10,9 @@ import { idParams, ok, pageQuery, paginate, route } from "../../lib/http";
 import { createSession, endSession } from "../../lib/sessions";
 import { newTotpSecret, otpauthUrl, verifyTotp } from "../../lib/totp";
 import { checkLogin } from "../account/routes";
+import { getSetting } from "../../lib/settings";
+import { shieldOf } from "../../lib/shield";
+import { queueMessage } from "../notifications/outbox";
 
 export function staffView(req: Request) {
   const s = req.ctx.staff;
@@ -36,18 +39,45 @@ export function staffRoutes(svc: Services) {
   // ── Signing in ──
 
   route(r, svc, { method: "post", path: "/api/v1/admin/auth/login", summary: "Staff sign-in (password, then the 6-digit code when two-step is on)", tags: T, limit: "login", body: staffLoginSchema }, async ({ req, res, body }) => {
-    const user = await checkLogin(svc, body.email, body.password, "STAFF");
+    const shield = shieldOf(svc);
+    const user = await checkLogin(svc, body.email, body.password, "STAFF").catch(async (err: unknown) => {
+      await shield.strike(req, "login_failed", { email: body.email, detail: "admin" });
+      throw err;
+    });
     if (user.totpEnabledAt && user.totpSecret) {
       if (!body.code) throw new HttpError(401, "code_required", "Enter the 6-digit code from your authenticator app");
       if (!verifyTotp(decrypt(svc.env.appSecret, user.totpSecret), body.code, svc.now().getTime())) {
         await db.user.update({ where: { id: user.id }, data: { failedLogins: { increment: 1 } } });
+        await shield.strike(req, "code_failed", { email: user.email });
         throw new HttpError(401, "code_invalid", "That code is not right");
       }
     }
     await db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: svc.now() } });
+    // A device this person has not signed in from before: written down, and the owner is told.
+    const agent = String(req.headers["user-agent"] ?? "").slice(0, 300);
+    const known = await db.session.count({ where: { userId: user.id, kind: "STAFF", OR: [{ ip: req.ctx.ip }, { userAgent: agent }] } });
+    const earlier = await db.session.count({ where: { userId: user.id, kind: "STAFF" } });
     if (req.ctx.staffSessionId) await endSession(svc, req, res, "STAFF");
     await createSession(svc, req, res, user.id, "STAFF");
     await audit(svc, req, { action: "staff.login", entity: "User", entityId: user.id, actorId: user.id });
+    await shield.note(req, "login_ok", { userId: user.id, email: user.email });
+    if (earlier > 0 && known === 0) {
+      await shield.note(req, "new_device", { userId: user.id, email: user.email, detail: agent.slice(0, 200) });
+      const [security, notifications] = await Promise.all([getSetting(db, "security"), getSetting(db, "notifications")]);
+      if (security.alertNewDevice && notifications.ownerEmail) {
+        await queueMessage(db, {
+          channel: "EMAIL",
+          to: notifications.ownerEmail,
+          template: "owner_message",
+          locale: "en",
+          payload: {
+            subject: `New sign-in to the admin: ${user.name}`,
+            body: `${user.name} <${user.email}> signed in to the Velours admin from a device not seen before.\n\nAddress: ${req.ctx.ip}\nDevice: ${agent || "unknown"}\nTime: ${svc.now().toISOString()}\n\nIf this was not them, sign the device out on the security page and change their password.`,
+          },
+        });
+        void svc.jobs.enqueue("outbox:flush");
+      }
+    }
     return ok;
   });
 
@@ -56,7 +86,11 @@ export function staffRoutes(svc: Services) {
     return ok;
   });
 
-  route(r, svc, { method: "get", path: "/api/v1/admin/auth/me", summary: "The signed-in staff member", tags: T }, ({ req }) => ({ staff: staffView(req) }));
+  route(r, svc, { method: "get", path: "/api/v1/admin/auth/me", summary: "The signed-in staff member", tags: T }, async ({ req }) => ({
+    staff: staffView(req),
+    // The owner requires two-step sign-in and this person has not set it up: the admin asks for it first.
+    twoStepRequired: Boolean(req.ctx.staff && !req.ctx.staff.totpEnabled && (await getSetting(db, "security")).requireStaffTwoStep),
+  }));
 
   route(
     r,

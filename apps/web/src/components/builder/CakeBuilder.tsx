@@ -135,7 +135,7 @@ export function CakeBuilder({ catalog, productId, look }: { catalog: BuilderCata
       <div className="builder-stage-col">
         <div className="builder-stage">
           {webgl ? (
-            <Stage spec={spec} look={look} label={label} interactive cut={VIEWS[view].cut} azimuth={VIEWS[view].azimuth} elevation={VIEWS[view].elevation} zoom={1.42} className="h-full w-full" />
+            <Stage spec={spec} look={look} label={label} interactive scene="builder" cut={VIEWS[view].cut} azimuth={VIEWS[view].azimuth} elevation={VIEWS[view].elevation} zoom={1.42} className="h-full w-full" />
           ) : (
             <div className="builder-flat">
               <FlatCake pv={pv} outline={outline} label={label} />

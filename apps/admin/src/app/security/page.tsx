@@ -4,6 +4,8 @@ import { Fragment, useState } from "react";
 import { ORDER_STATUS_NAMES, type OrderStatus } from "@velours/shared";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Devices } from "@/components/Devices";
+import { SecurityBans, SecurityEvents, SecurityOverview, SecuritySettingsForm } from "@/components/security/SecurityCentre";
+import { securityT } from "@/i18n/security";
 import { Empty, ErrorBox, Loading, PageHead, Pager } from "@/components/ui";
 import { staffT } from "@/i18n/staff";
 import { api } from "@/lib/api";
@@ -87,25 +89,43 @@ function useNote() {
   };
 }
 
+type Tab = "overview" | "bans" | "events" | "log" | "devices" | "settings";
+const TABS: Tab[] = ["overview", "bans", "events", "log", "devices", "settings"];
+
 export default function SecurityPage() {
   const t = useT(staffT);
-  const [tab, setTab] = useState<"log" | "devices">("log");
+  const s = useT(securityT);
+  const [tab, setTab] = useState<Tab>("overview");
+  const [ip, setIp] = useState("");
   return (
     <>
       <PageHead title={t.security} intro={t.securityIntro} />
       <div className="tabs" role="tablist">
-        {(["log", "devices"] as const).map((k) => (
+        {TABS.map((k) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
-            {t.secTabs[k]}
+            {s.tabs[k]}
           </button>
         ))}
       </div>
-      {tab === "log" ? (
+      {tab === "overview" ? (
+        <SecurityOverview
+          onShowIp={(x) => {
+            setIp(x);
+            setTab("events");
+          }}
+        />
+      ) : tab === "bans" ? (
+        <SecurityBans />
+      ) : tab === "events" ? (
+        <SecurityEvents ip={ip} onIp={setIp} />
+      ) : tab === "log" ? (
         <Log />
-      ) : (
+      ) : tab === "devices" ? (
         <div className="sheet">
           <Devices />
         </div>
+      ) : (
+        <SecuritySettingsForm />
       )}
     </>
   );

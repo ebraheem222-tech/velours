@@ -2876,7 +2876,7 @@
                   },
                   "website": {
                     "type": "string",
-                    "maxLength": 0,
+                    "maxLength": 500,
                     "default": ""
                   }
                 },
@@ -3039,7 +3039,7 @@
                   },
                   "website": {
                     "type": "string",
-                    "maxLength": 0,
+                    "maxLength": 500,
                     "default": ""
                   }
                 },
@@ -3126,7 +3126,7 @@
                   },
                   "website": {
                     "type": "string",
-                    "maxLength": 0,
+                    "maxLength": 500,
                     "default": ""
                   }
                 },
@@ -6925,6 +6925,7 @@
                       "interactive",
                       "gift",
                       "magazine",
+                      "glaze",
                       null
                     ]
                   },
@@ -7821,6 +7822,7 @@
                       "interactive",
                       "gift",
                       "magazine",
+                      "glaze",
                       null
                     ]
                   },
@@ -10179,7 +10181,7 @@
       },
       "post": {
         "summary": "Upload a picture, video or 3D model",
-        "description": "Staff permission: products.edit or content.edit. Files are recognised by their contents: JPEG, PNG, WebP or AVIF pictures (15 MB; re-encoded, metadata removed, responsive sizes made), MP4 or WebM videos and GLB models (40 MB). 60 uploads per 10 minutes.",
+        "description": "Staff permission: products.edit or content.edit. Files are recognised by their contents: JPEG, PNG, WebP or AVIF pictures (15 MB; re-encoded, metadata removed, responsive sizes made), MP4, MOV, M4V, WebM or MKV videos (250 MB; optional width and height fields give the picture size) and GLB models (15 MB). 60 uploads per 10 minutes.",
         "tags": [
           "Admin: catalogue"
         ],
@@ -11907,7 +11909,7 @@
     "/api/v1/admin/settings/{key}": {
       "put": {
         "summary": "Save a settings group",
-        "description": "Staff permission: settings.edit or delivery.edit or builder.edit.",
+        "description": "Staff permission: settings.edit or delivery.edit or builder.edit or staff.manage.",
         "tags": [
           "Admin: settings"
         ],
@@ -11926,7 +11928,8 @@
                 "hours",
                 "checkout",
                 "notifications",
-                "builder"
+                "builder",
+                "security"
               ]
             },
             "required": true,
@@ -11941,6 +11944,531 @@
                 "type": "object",
                 "properties": {
                   "value": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/frames": {
+      "get": {
+        "summary": "Scroll scenes (frame sets)",
+        "description": "Staff permission: content.edit.",
+        "tags": [
+          "Admin: content"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "post": {
+        "summary": "Start an empty frame set",
+        "description": "Staff permission: content.edit.",
+        "tags": [
+          "Admin: content"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "default": ""
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/frames/{id}": {
+      "get": {
+        "summary": "One frame set, every frame in order",
+        "description": "Staff permission: content.edit.",
+        "tags": [
+          "Admin: content"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "put": {
+        "summary": "Rename a frame set, or reorder, repeat and remove its frames",
+        "description": "Staff permission: content.edit.",
+        "tags": [
+          "Admin: content"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 120
+                  },
+                  "order": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 40
+                    },
+                    "maxItems": 300
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a frame set and its pictures",
+        "description": "Staff permission: content.edit.",
+        "tags": [
+          "Admin: content"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/frames/{id}/frames": {
+      "post": {
+        "summary": "Add frames (JPEG, PNG, WebP or AVIF pictures, 24 at a time) at the end or at a position",
+        "description": "Staff permission: content.edit. Field \"at\": the position to insert at (default: the end). At most 300 frames in a set.",
+        "tags": [
+          "Admin: content"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "frames": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "No file, a file type that is not accepted, or a file that cannot be read"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          },
+          "429": {
+            "description": "Too many requests"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/security/overview": {
+      "get": {
+        "summary": "Protection checklist and what attackers tried lately",
+        "description": "Staff permission: audit.view.",
+        "tags": [
+          "Admin: security"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/security/events": {
+      "get": {
+        "summary": "Security events: sign-ins, probes, floods, forged requests, bans",
+        "description": "Staff permission: audit.view.",
+        "tags": [
+          "Admin: security"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 24
+            },
+            "required": false,
+            "name": "pageSize",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "required": false,
+            "name": "kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "required": false,
+            "name": "ip",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/security/bans": {
+      "get": {
+        "summary": "Addresses shut out, now and lately",
+        "description": "Staff permission: audit.view.",
+        "tags": [
+          "Admin: security"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "post": {
+        "summary": "Shut an address or a range out of the store",
+        "description": "Staff permission: staff.manage.",
+        "tags": [
+          "Admin: security"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ip": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 64
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "default": ""
+                  },
+                  "minutes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 5,
+                    "maximum": 525600,
+                    "default": null
+                  }
+                },
+                "required": [
+                  "ip"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/security/bans/{id}": {
+      "delete": {
+        "summary": "Let an address in again",
+        "description": "Staff permission: staff.manage.",
+        "tags": [
+          "Admin: security"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/security/sign-out-all": {
+      "post": {
+        "summary": "Sign every other staff member out (and, if asked, every customer)",
+        "description": "Staff permission: staff.manage. Needs a password confirmation in the last 10 minutes (POST /api/v1/admin/auth/confirm).",
+        "tags": [
+          "Admin: security"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "customers": {
+                    "type": "boolean",
+                    "default": false
+                  }
                 }
               }
             }

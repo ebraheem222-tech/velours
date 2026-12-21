@@ -42,6 +42,17 @@ describe("forged requests", () => {
     expect(ok.status).toBe(200);
   });
 
+  it("lets a phone on the same network try a store that runs on this computer, and nobody else", async () => {
+    const c = api.visitor();
+    const port = new URL(WEB).port;
+    const from = async (origin: string) => (await c.put("/api/v1/cart/day", { day: null }, { Origin: origin })).status;
+    expect(await from(`http://192.168.10.3:${port}`)).toBe(200);
+    expect(await from(`http://172.20.10.2:${port}`)).toBe(200);
+    for (const other of [`http://192.168.10.3:8080`, `https://192.168.10.3:${port}`, `http://172.32.0.1:${port}`, `http://8.8.8.8:${port}`, `http://192.168.10.3.evil.example:${port}`, `http://10.evil.example:${port}`, "null"]) {
+      expect(await from(other), other).toBe(403);
+    }
+  });
+
   it("sets session cookies that scripts cannot read", async () => {
     const c = api.visitor();
     const res = await fetch(`${api.base}/api/v1/admin/auth/login`, {

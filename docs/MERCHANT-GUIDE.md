@@ -94,7 +94,9 @@ recorded in the order's history. A refund cannot be undone.
   manage under Stock). Products can also need extra notice, in hours.
 - **Pictures** come from Pictures and files. Upload JPEG, PNG, WebP or AVIF photos up to 15 MB;
   the store makes the sizes every screen needs, and removes hidden information such as the
-  location a photo was taken.
+  location a photo was taken. Each size is compressed as far as it can be while still looking the
+  same as your photo: a simple picture becomes much smaller, a detailed one keeps its detail. This
+  takes a few seconds after the upload.
 - A product that is switched off disappears from the store but keeps its order history.
 
 ### Allergens
@@ -131,10 +133,90 @@ one in a product's description only if the bakery actually holds it.
 then. Every text has an Arabic, a Hebrew and an English version: fill in all three before publishing.
 Where one is empty, the store shows another language's text instead.
 
-**Theme:** six designs, each with its own colours, typefaces, homepage layout and motion (see
+**Theme:** eight designs, each with its own colours, typefaces, homepage layout and motion (see
 [BRAND.md](BRAND.md)). You can adjust a theme's colours and typefaces; everything else stays
-consistent with it. The 3D cake and moving effects appear only on larger screens, and never for
-visitors who have asked their device for less motion; everyone else sees still pictures.
+consistent with it. In the two Rose themes the "how it is made" section is a film
+that plays while the visitor scrolls, on computers and phones; in the other themes its 3D cake
+appears only on larger screens. Visitors who have asked their device for less motion or less data, or
+whose device is too old for 3D, see still pictures instead.
+
+**Light and dark pink:** Rose Velours (light) and Rose Noir (dark) belong together. Publish the one
+you want visitors to see first; they can change to the other with the sun and moon button at the
+top of the store, and their browser remembers it. The other six themes have no such button.
+
+**A message on the cake:** products with "Message on the cake" switched on have a box for it under the
+sizes. While a customer types, the name appears carved into the top of the cake in its picture, with
+nothing around the letters, so they see how it will look: English in handwriting, Arabic in ruqʿa, a
+long message on two lines. This works with the store's own
+drawn pictures of round cakes; with your own photographs the message is shown in words under the
+picture instead. The kitchen gets the text with the order, as before.
+
+**Pictures that come alive:** when a customer points at a product (or scrolls to it on a phone), its
+second picture appears. For layered cakes, make the second picture a cut slice.
+
+**Cinematic scenes (your own videos):** Website → Cinematic scenes puts your videos on the homepage:
+
+- **The opening scene:** a video behind the headline (the curtain opens on it), or in the cake's
+  place as a screen on the stage. A slider darkens the video so the words stay easy to read.
+- **How a cake is made:** your own film instead of the 3D one. It moves forwards and back as the
+  visitor scrolls, or plays by itself on a loop.
+- **Cinematic scenes:** as many full-screen videos as you like between the homepage sections, each
+  with a title, a line of text and a button, words at the start, middle or end, the whole screen or
+  a cinema strip, playing by itself or following the scrolling.
+
+Drop a video file on the box, or choose one from the library. MP4, MOV (straight from a phone),
+WebM or MKV, up to 250 MB. Before uploading, the admin plays the video in your browser: one that
+browsers cannot play (often an iPhone video in HEVC, or ProRes) is refused with advice instead of
+after a long upload, and a frame of the video becomes its poster. For the best result export H.264,
+about 1920 pixels wide, under 40 seconds; for a video that follows the scrolling, a keyframe every
+half second. Videos always start silent (tick "Visitors may turn the sound on" for a sound button),
+pause when off screen, and have a pause button. Visitors who ask for less motion or save data see
+the poster with a play button. Save a draft, look at it on the site, then publish, as with pages. A
+video shown on the website cannot be deleted from the library until it is taken off its scene.
+
+**Scroll frames:** a scene's film can also be a row of pictures that the visitor's scrolling turns
+like the pages of a flip-book, smoother than a video and editable one picture at a time. On the
+story scene or a cinematic scene, choose how many frames (60 to 200) and press "Cut frames from the
+video", or add your own pictures (they go in the order of their file names). Then every frame is in
+a strip: click one to choose it, Shift-click to choose a run, Ctrl-click to add one, and delete,
+move, repeat or replace them, reverse the order or keep every other frame. Drag the preview to see
+the film as visitors will. When a scene has frames, they play instead of its video. Changes to
+frames show on the site straight away if the scene is published.
+
+**Store wording:** Website → Store wording lists every button, label and message of the store
+(about 540 in each language), grouped as the store uses them. Search for a word, pick the language,
+and type your own wording; an empty box keeps the built-in text, which stays visible beside it.
+Keep words in curly brackets, such as {price}: the store fills them in, and the box warns you if one
+is missing. Then save, look at it on the site and publish.
+
+**Faster pages:** the homepage arrives with what fits on the first screen (and the film of a cake
+being made); every other section is fetched just before the visitor scrolls to it. Search engines
+still get the whole page at once.
+
+## Security
+
+Settings → Security shows how well the store is protected, with a score and a checklist that says
+what to do for each point that is not right yet (two-step sign-in for the owner and staff, HTTPS,
+real payments, demo mode, unused staff accounts…).
+
+The store defends itself. Every address collects points for what attackers do: a wrong password
+(1), flooding the store with requests (1), a forged request from another site (2), a known attack
+pattern in a web address (3), a robot looking for weak spots such as `/wp-admin` or `/.env`, or a
+bot filling a form's hidden field (4). An address with 15 points within ten minutes is shut out of
+the whole store for two hours. The owner can change both numbers, or switch this off. Addresses of
+the store's own computer and network are never shut out.
+
+- **Attacks and sign-ins:** every such event with its address; click an address to see everything
+  it did. Staff sign-ins are there too, and sign-ins from a device a person has not used before (the
+  owner gets an email about those, at the address under Settings → Notifications).
+- **Addresses shut out:** the automatic ones and your own. Shut out an address or a whole range
+  (203.0.113.0/24) for an hour, a day, a week, a month or until let in; let any of them in again.
+- **Protection settings:** the points and the time, two-step sign-in required of every staff
+  member (turn it on for yourself first), the email about new devices, and an optional list of
+  addresses the admin answers (everybody else cannot even reach its sign-in). Saving these asks for
+  your password again.
+- **Sign everybody out:** if you think an account was taken over, every other staff device (and, if
+  you tick it, every customer) is signed out at once. Change the passwords afterwards.
 
 ## Staff and roles
 

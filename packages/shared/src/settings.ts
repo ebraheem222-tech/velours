@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CURRENCIES } from "./money";
-import { LOCALES, localizedText } from "./locales";
+import { LOCALES } from "./locales";
+import { localizedText } from "./localized-schema";
 
 /** Store settings edited in the admin and applied immediately (with an audit entry). */
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:MM");
@@ -76,6 +77,23 @@ export const builderSettingsSchema = z.object({
   allowReferenceImage: z.boolean().default(true),
 });
 
+/** How the store defends itself (the admin's security page). */
+export const securitySettingsSchema = z.object({
+  /** Addresses that keep doing what attackers do are shut out for a while. */
+  autoBan: z.boolean().default(true),
+  /** Points within ten minutes before an address is shut out (a wrong password is 1, a probe 4). */
+  banThreshold: z.number().int().min(4).max(200).default(15),
+  /** How long an address stays shut out. */
+  banMinutes: z.number().int().min(5).max(60 * 24 * 30).default(120),
+  /** Every staff member must use two-step sign-in. */
+  requireStaffTwoStep: z.boolean().default(false),
+  /** When not empty, the admin answers only these addresses or ranges ("1.2.3.4", "1.2.3.0/24"). */
+  adminAllowlist: z.array(z.string().trim().min(3).max(64)).max(50).default([]),
+  /** The owner gets an email when a staff member signs in from a new device. */
+  alertNewDevice: z.boolean().default(true),
+});
+export type SecuritySettings = z.infer<typeof securitySettingsSchema>;
+
 export const SETTING_SCHEMAS = {
   store: storeSettingsSchema,
   tax: taxSettingsSchema,
@@ -83,6 +101,7 @@ export const SETTING_SCHEMAS = {
   checkout: checkoutSettingsSchema,
   notifications: notificationSettingsSchema,
   builder: builderSettingsSchema,
+  security: securitySettingsSchema,
 } as const;
 export type SettingKey = keyof typeof SETTING_SCHEMAS;
 export type SettingValue<K extends SettingKey> = z.infer<(typeof SETTING_SCHEMAS)[K]>;

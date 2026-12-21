@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { EARLIEST, firstOpenDay } from "@/lib/availability";
 import { api, ApiError } from "@/lib/client-api";
 import { errorText, fmt } from "@/lib/fmt";
 import { formatDay } from "@/lib/format";
@@ -13,16 +14,16 @@ import { IconClose } from "../Icons";
 import { CartLines, CartTotals } from "./CartLines";
 
 /** The bag page: lines on one side; codes, totals and the way to checkout on the other. */
-export function CartView({ initial }: { initial?: Cart }) {
+export function CartView({ initial, initialDay }: { initial?: Cart; /** The earliest day for the bag as it arrived. */ initialDay?: string | null }) {
   const { m, href, locale } = useStore();
   const { data: cart, isLoading, isError, refetch } = useCart(initial);
   const hasLines = Boolean(cart && cart.lines.length > 0);
   // The first day the kitchen can make everything in the bag, so nobody is surprised at checkout.
   const earliest = useQuery({
     queryKey: ["earliest", cart?.capacityUnits, cart?.leadTimeHours],
-    queryFn: () => api<Availability>("/checkout/availability?fulfillment=PICKUP&days=21"),
+    queryFn: async () => firstOpenDay(await api<Availability>(EARLIEST)),
     enabled: hasLines,
-    select: (a) => a.days.find((d) => d.open && d.slots.some((s) => s.available))?.day ?? null,
+    initialData: cart?.capacityUnits === initial?.capacityUnits && cart?.leadTimeHours === initial?.leadTimeHours ? initialDay : undefined,
   });
 
   if (isLoading) {
@@ -70,7 +71,7 @@ export function CartView({ initial }: { initial?: Cart }) {
       <aside className="cart-summary" aria-label={m.cart.total}>
         <Codes cart={cart} />
         <CartTotals cart={cart} />
-        {earliest.data ? <p className="small muted">{fmt(m.cart.leadNote, { date: formatDay(earliest.data, locale) })}</p> : null}
+        {earliest.data ? <p className="small muted" suppressHydrationWarning>{fmt(m.cart.leadNote, { date: formatDay(earliest.data, locale) })}</p> : null}
         {cart.hasProblems ? <p className="field-error">{m.cart.problems}</p> : null}
         {cart.hasProblems ? (
           <span className="btn btn-primary btn-block" aria-disabled="true">
@@ -94,7 +95,7 @@ function Codes({ cart }: { cart: Cart }) {
   return (
     <div className="grid gap-5 border-b border-line pb-6">
       {cart.coupon ? (
-        <p className="flex items-center justify-between gap-3 text-[0.95rem]">
+        <p className="flex items-center justify-between gap-3 text-md">
           <span>
             {m.cart.coupon}: <span className="num font-medium">{cart.coupon.code}</span>
           </span>
@@ -107,7 +108,7 @@ function Codes({ cart }: { cart: Cart }) {
       )}
       {cart.couponError ? <p className="field-error">{errorText(m, cart.couponError)}</p> : null}
       {cart.giftCards.map((g) => (
-        <p key={g.last4} className="flex items-center justify-between gap-3 text-[0.95rem]">
+        <p key={g.last4} className="flex items-center justify-between gap-3 text-md">
           <span>
             {m.cart.giftCard} ···· <span className="num">{g.last4}</span>
             <span className="small muted ms-2 num">{money(g.balanceMinor)}</span>

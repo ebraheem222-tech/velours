@@ -1,24 +1,30 @@
 "use client";
 
+import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { inCut, pointOnTop, seeded, slabGeometry } from "./geometry";
+import * as G from "./garnish";
+import { inCut, pointOnTop, seeded, slabGeometry, type Part as CakePart } from "./geometry";
 import { dustTexture, metalMaterial, plainMaterial } from "./materials";
-import type { Outline, SpecTopping } from "./spec";
+import type { Outline, SpecTopping, Where } from "./spec";
 
 /*
- * Decorations. Each kind is one small procedural geometry drawn many times with an InstancedMesh,
- * so even a hundred sprinkles cost one draw call.
+ * Decorations, arranged the way a pastry chef would: the large pieces are gathered in a crescent on
+ * the far left of the cake, touching but not overlapping, and the small ones fall between them. The
+ * quarter that is cut out stays clear, so the slice can leave without taking half a berry along.
+ * Each kind of piece is one shape drawn many times (InstancedMesh): a hundred sprinkles cost one
+ * draw call.
  */
 
 export interface Surface {
   outline: Outline;
   radius: number;
   y: number;
-  cut: boolean;
+  cut: CakePart;
   /** On a lower tier, only the ring outside the tier above is free (fraction of the radius). */
   ledge?: number;
+  /** Part of a tiered cake: the flowers come further round to the front, so every ledge shows some. */
+  tiered?: boolean;
 }
 
 interface Placement {
@@ -28,363 +34,480 @@ interface Placement {
   color?: THREE.Color;
 }
 
-const geoCache = new Map<string, THREE.BufferGeometry>();
-function geo(key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry {
-  const hit = geoCache.get(key);
-  if (hit) return hit;
-  const g = make();
-  geoCache.set(key, g);
-  return g;
+type Rnd = () => number;
+
+interface Part {
+  geometry: () => THREE.BufferGeometry;
+  material: (color: string | undefined, decor: string) => THREE.Material;
+  /** Colours picked at random, piece by piece. */
+  colors?: string[] | ((color: string | undefined) => string[] | undefined);
 }
 
-function raspberryGeometry() {
-  return geo("raspberry", () => {
-    const parts: THREE.BufferGeometry[] = [];
-    const r = seeded(11);
-    for (let i = 0; i < 26; i++) {
-      const y = -0.9 + (i / 26) * 1.7;
-      const ring = Math.sqrt(Math.max(0.05, 1 - (y * y) / 1.1));
-      const a = i * 2.4;
-      const s = new THREE.SphereGeometry(0.33, 8, 6);
-      s.translate(Math.cos(a) * ring * 0.62, y * 0.62 + 0.62, Math.sin(a) * ring * 0.62);
-      parts.push(s);
+interface Model {
+  parts: Part[];
+  /** Half the piece's width, as a share of the cake's radius. */
+  size: number;
+  /** Differences in size between pieces (0.2 = ±10%). */
+  jitter?: number;
+  where: Where;
+  /** How a piece lies: tilt, turn and roll. */
+  lie?: (r: Rnd) => [number, number, number];
+  /** Height of the piece's middle above the cake, in its own units. */
+  lift?: number;
+  /** Small pieces may touch each other. */
+  small?: boolean;
+  /** Room it takes, if less or more than its size. */
+  room?: number;
+}
+
+/** Turn about the upright axis that makes a piece face the camera (42° from the cut). */
+const VIEW = (48 * Math.PI) / 180;
+const any = (r: Rnd) => r() * Math.PI * 2;
+const few = (r: Rnd, deg: number) => ((r() - 0.5) * 2 * deg * Math.PI) / 180;
+
+const PASTEL = ["#EFA9B8", "#C3D59B", "#F6E3A6", "#CFB6E0", "#FBF3EA"];
+const SPRINKLES = ["#F0627E", "#F8C93E", "#5FBFD8", "#FFFFFF", "#A87BE0", "#7FCB84", "#FF9A56"];
+
+const berry = (color: string): Part => ({ geometry: G.berryGeometry, material: (c) => plainMaterial(c ?? color, { roughness: 0.2, painted: true, depth: 0.008 }) });
+const chip = (k: 0 | 1 | 2, colors: string[], roughness = 0.7): Part => ({ geometry: () => G.chipGeometry(k), material: () => plainMaterial("#ffffff", { roughness }), colors });
+
+const MODELS: Record<string, Model> = {
+  raspberry: { parts: [berry("#BE0F33")], size: 0.108, where: "crescent", lie: (r) => [few(r, 22), any(r), few(r, 22)] },
+  blackberry: { parts: [berry("#35142E")], size: 0.105, where: "crescent", lie: (r) => [few(r, 30), any(r), few(r, 30)] },
+  blueberry: {
+    parts: [{ geometry: G.blueberryGeometry, material: () => plainMaterial("#ffffff", { roughness: 0.5, painted: true, depth: 0.01 }) }],
+    size: 0.066,
+    where: "crescent",
+    lie: (r) => [few(r, 60), any(r), few(r, 40)],
+    lift: 0.04,
+  },
+  strawberry: {
+    parts: [{ geometry: G.strawberryGeometry, material: (c) => plainMaterial(c ?? "#ffffff", { roughness: 0.14, painted: true, depth: 0.005 }) }],
+    size: 0.15,
+    room: 1.15,
+    where: "crescent",
+    // On its side, the leaves towards the back.
+    lie: (r) => [Math.PI / 2 + few(r, 16), VIEW + Math.PI + few(r, 70), few(r, 20)],
+    lift: 0.92,
+  },
+  "strawberry-half": {
+    parts: [{ geometry: G.strawberryHalfGeometry, material: () => plainMaterial("#ffffff", { roughness: 0.16, painted: true, depth: 0.005 }) }],
+    size: 0.15,
+    room: 0.95,
+    where: "crescent",
+    // Leaning back, the cut face to the viewer, tip up.
+    lie: (r) => [-0.42 + few(r, 8), VIEW + few(r, 24), Math.PI + few(r, 24)],
+    lift: 0.98,
+  },
+  cherry: {
+    parts: [
+      { geometry: G.cherryGeometry, material: (c) => plainMaterial(c ?? "#5A0414", { roughness: 0.08, clearcoat: 0.5 }) },
+      { geometry: G.cherryStemGeometry, material: () => plainMaterial("#5E7A35", { roughness: 0.6 }) },
+    ],
+    size: 0.092,
+    where: "crescent",
+    lie: (r) => [few(r, 12), any(r), few(r, 12)],
+  },
+  kiss: {
+    parts: [{ geometry: () => G.kissGeometry(), material: (c) => plainMaterial(c ?? "#FBF3E6", { roughness: 0.55, depth: 0.009 }) }],
+    size: 0.115,
+    where: "crescent",
+    lie: (r) => [few(r, 4), any(r), few(r, 4)],
+  },
+  meringue: {
+    parts: [{ geometry: () => G.kissGeometry(true), material: () => plainMaterial("#ffffff", { roughness: 0.6, painted: true, depth: 0.008 }) }],
+    size: 0.13,
+    jitter: 0.25,
+    where: "crescent",
+    lie: (r) => [few(r, 5), any(r), few(r, 5)],
+  },
+  macaron: {
+    parts: [
+      { geometry: G.macaronShellsGeometry, material: () => plainMaterial("#ffffff", { roughness: 0.6, grain: "cream" }), colors: (c) => (c && c.toLowerCase() !== "#ffffff" ? [c] : PASTEL) },
+      { geometry: G.macaronFillingGeometry, material: () => plainMaterial("#F7E9D3", { roughness: 0.5, grain: "cream", depth: 0.02 }) },
+    ],
+    size: 0.155,
+    room: 0.82,
+    where: "crescent",
+    // Standing on edge, leaning on its neighbours.
+    lie: (r) => [1.12 + few(r, 12), VIEW + few(r, 50), few(r, 20)],
+    lift: 0.42,
+  },
+  flower: {
+    parts: [{ geometry: G.blossomGeometry, material: () => plainMaterial("#ffffff", { roughness: 0.6, painted: true, thin: true, depth: 0.012 }), colors: (c) => (c ? [c, "#FFFFFF", "#FBEFE4"] : ["#F6CDD6", "#FFFFFF", "#FBEFE4"]) }],
+    size: 0.17,
+    jitter: 0.35,
+    where: "crescent",
+    lie: (r) => [0.35 + few(r, 14), VIEW + few(r, 40), few(r, 14)],
+  },
+  rose: {
+    parts: [{ geometry: G.roseGeometry, material: () => plainMaterial("#ffffff", { roughness: 0.55, painted: true, thin: true, depth: 0.014 }), colors: (c) => (c ? [c] : ["#F4BFCB", "#FBE3E4", "#FFFFFF"]) }],
+    size: 0.2,
+    jitter: 0.3,
+    room: 0.95,
+    where: "crescent",
+    lie: (r) => [0.3 + few(r, 12), VIEW + few(r, 40), few(r, 12)],
+  },
+  petal: {
+    parts: [{ geometry: G.petalGeometry, material: (c) => plainMaterial(c ?? "#F3A9BB", { roughness: 0.5, painted: true, thin: true, depth: 0.01 }) }],
+    size: 0.075,
+    jitter: 0.4,
+    where: "crescent",
+    small: true,
+    lie: (r) => [few(r, 20), any(r), few(r, 20)],
+  },
+  leaf: {
+    parts: [{ geometry: G.leafGeometry, material: () => plainMaterial("#ffffff", { roughness: 0.5, painted: true, thin: true }) }],
+    size: 0.15,
+    jitter: 0.5,
+    room: 0.5,
+    where: "crescent",
+    // Pointing outwards, propped up by its neighbours.
+    lie: (r) => [-0.3 + few(r, 14), any(r), few(r, 22)],
+    lift: 0.3,
+  },
+  curl: {
+    parts: [{ geometry: G.curlGeometry, material: (c) => plainMaterial(c ?? "#2A140C", { roughness: 0.34, clearcoat: 0.25, thin: true }) }],
+    size: 0.115,
+    jitter: 0.2,
+    where: "crescent",
+    room: 0.9,
+    lie: (r) => [0, VIEW + few(r, 65), few(r, 10)],
+  },
+  feather: {
+    parts: [{ geometry: G.featherGeometry, material: (c) => plainMaterial(c ?? "#2A140C", { roughness: 0.3, clearcoat: 0.35, thin: true }) }],
+    size: 0.17,
+    jitter: 0.5,
+    room: 0.42,
+    where: "crescent",
+    lie: (r) => [few(r, 14), VIEW + few(r, 34), few(r, 26)],
+  },
+  sail: {
+    parts: [{ geometry: G.sailGeometry, material: (c) => plainMaterial(c ?? "#2A140C", { roughness: 0.16, clearcoat: 0.7, thin: true }) }],
+    size: 0.3,
+    room: 0.5,
+    where: "back",
+    lie: () => [0.08, VIEW, 0],
+  },
+  goldleaf: {
+    parts: [{ geometry: G.flakeGeometry, material: (c) => metalMaterial(c ?? "#EDBE5C", 0.3) }],
+    size: 0.06,
+    jitter: 0.9,
+    where: "crescent",
+    small: true,
+    lie: (r) => [few(r, 24), any(r), few(r, 24)],
+  },
+  pearl: { parts: [{ geometry: G.ballGeometry, material: (_, d) => metalMaterial(d, 0.25) }], size: 0.024, jitter: 0.15, where: "rim", small: true },
+  crisp: { parts: [{ geometry: G.ballGeometry, material: (c) => plainMaterial(c ?? "#2C150D", { roughness: 0.2, clearcoat: 0.7 }) }], size: 0.03, jitter: 0.45, where: "crescent", small: true },
+  pistachio: { parts: [chip(0, ["#9DB84A", "#B4C964", "#86A238", "#C6D583", "#7B4A5C"])], size: 0.026, jitter: 0.9, where: "rim", small: true, lie: (r) => [any(r), any(r), any(r)] },
+  kernel: { parts: [{ geometry: G.kernelGeometry, material: () => plainMaterial("#ffffff", { roughness: 0.55, painted: true }) }], size: 0.05, jitter: 0.2, where: "crescent", small: true, lie: (r) => [few(r, 30), any(r), few(r, 24)] },
+  hazelnut: { parts: [{ geometry: () => G.nutGeometry(), material: () => plainMaterial("#ffffff", { roughness: 0.36, clearcoat: 0.45, painted: true }) }], size: 0.068, where: "crescent", lie: (r) => [few(r, 50), any(r), few(r, 50)] },
+  chestnut: { parts: [{ geometry: () => G.nutGeometry(true), material: () => plainMaterial("#ffffff", { roughness: 0.14, clearcoat: 0.9, painted: true }) }], size: 0.15, where: "crescent", lie: (r) => [few(r, 24), any(r), few(r, 24)] },
+  coconut: { parts: [{ geometry: G.shavingGeometry, material: () => plainMaterial("#FDFAF3", { roughness: 0.7, thin: true }) }], size: 0.085, jitter: 0.7, where: "all", small: true, lie: (r) => [few(r, 40), any(r), few(r, 40)] },
+  sprinkles: { parts: [{ geometry: G.strandGeometry, material: () => plainMaterial("#ffffff", { roughness: 0.35, clearcoat: 0.3 }), colors: SPRINKLES }], size: 0.019, jitter: 0.2, where: "all", small: true, lie: (r) => [few(r, 8), any(r), 0] },
+  crumbs: { parts: [{ geometry: () => G.chipGeometry(1), material: (c) => plainMaterial(c ?? "#97202F", { roughness: 0.95, grain: "crumb" }) }], size: 0.026, jitter: 1.1, where: "rim", small: true, lie: (r) => [any(r), any(r), any(r)] },
+  halva: { parts: [chip(2, ["#E9DAB8", "#DCC99E", "#F1E6CC"], 0.9)], size: 0.05, jitter: 0.9, where: "all", small: true, lie: (r) => [any(r), any(r), any(r)] },
+  nibs: { parts: [chip(1, ["#33190F", "#4A2818", "#24110A"], 0.6)], size: 0.02, jitter: 0.9, where: "all", small: true, lie: (r) => [any(r), any(r), any(r)] },
+  clementine: {
+    parts: [{ geometry: () => G.citrusGeometry("orange"), material: () => plainMaterial("#ffffff", { roughness: 0.14, painted: true, depth: 0.005 }) }],
+    size: 0.185,
+    room: 0.8,
+    where: "crescent",
+    lie: (r) => [0.62 + few(r, 14), VIEW + few(r, 26), few(r, 14)],
+    lift: 0.62,
+  },
+  lime: {
+    parts: [{ geometry: () => G.citrusGeometry("lime"), material: () => plainMaterial("#ffffff", { roughness: 0.14, painted: true, depth: 0.005 }) }],
+    size: 0.175,
+    room: 0.8,
+    where: "crescent",
+    lie: (r) => [0.66 + few(r, 14), VIEW + few(r, 26), few(r, 14)],
+    lift: 0.64,
+  },
+  fig: {
+    parts: [{ geometry: G.figGeometry, material: () => plainMaterial("#ffffff", { roughness: 0.35, clearcoat: 0.3, painted: true, depth: 0.02 }) }],
+    size: 0.135,
+    where: "crescent",
+    lie: (r) => [0.5 + few(r, 14), VIEW + few(r, 40), few(r, 14)],
+    lift: 0.12,
+  },
+  pomegranate: { parts: [{ geometry: G.ballGeometry, material: () => plainMaterial("#B0122E", { roughness: 0.07, clearcoat: 0.4, depth: 0.008 }) }], size: 0.03, jitter: 0.4, where: "crescent", small: true },
+  truffle: { parts: [{ geometry: G.truffleGeometry, material: (c) => plainMaterial(c ?? "#2E1A10", { roughness: 0.95, grain: "velvet" }) }], size: 0.105, where: "crescent" },
+  shard: { parts: [{ geometry: G.shardGeometry, material: (c) => plainMaterial(c ?? "#A04A04", { roughness: 0.05, clearcoat: 0.6 }) }], size: 0.12, jitter: 0.4, room: 0.5, where: "crescent", lie: (r) => [-0.2 + few(r, 12), VIEW + few(r, 30), few(r, 16)] },
+};
+
+/** Ingredients that lie about on their own, in the pictures of the flavours. */
+Object.assign(MODELS, {
+  lemon: { ...MODELS.lime!, parts: [{ ...MODELS.lime!.parts[0]!, geometry: () => G.citrusGeometry("lemon") }] },
+  bean: { parts: [{ geometry: G.beanGeometry, material: () => plainMaterial("#ffffff", { roughness: 0.34, clearcoat: 0.25, painted: true }) }], size: 0.1, where: "all", lie: (r: Rnd) => [few(r, 40), any(r), few(r, 40)] },
+  bar: { parts: [{ geometry: G.barGeometry, material: (c: string | undefined) => plainMaterial(c ?? "#2A130A", { roughness: 0.28, clearcoat: 0.3 }) }], size: 0.3, where: "all" },
+  cube: { parts: [{ geometry: () => G.cubeGeometry(), material: (c: string | undefined) => plainMaterial(c ?? "#A8540F", { roughness: 0.2, clearcoat: 0.4, depth: 0.006 }) }], size: 0.2, where: "all" },
+  sponge: { parts: [{ geometry: () => G.cubeGeometry(0.07), material: (c: string | undefined) => plainMaterial(c ?? "#9A1B2C", { roughness: 0.95, grain: "crumb" }) }], size: 0.25, where: "all" },
+  pod: { parts: [{ geometry: G.podGeometry, material: () => plainMaterial("#2B1510", { roughness: 0.3, clearcoat: 0.25 }) }], size: 0.3, where: "all" },
+} satisfies Record<string, Model>);
+
+/** Where the crescent lies: world azimuth of its middle, and how far it reaches to each side. */
+const CRESCENT = (184 * Math.PI) / 180;
+const REACH = (78 * Math.PI) / 180;
+
+interface Circle {
+  x: number;
+  z: number;
+  r: number;
+}
+
+interface Spot {
+  model: Model;
+  color?: string;
+  items: Placement[];
+}
+
+/** Finds a place for every piece. The result does not depend on whether the cake is cut. */
+function arrange(toppings: SpecTopping[], surface: Surface, seed: number): Spot[] {
+  const R = surface.radius;
+  const taken: Circle[] = [];
+  const low = surface.ledge ?? 0;
+  const r = seeded(seed * 7 + 5);
+  const spots = toppings.flatMap((tp) => {
+    const model = MODELS[tp.model];
+    return model ? [{ tp, model, where: tp.where ?? model.where, size: model.size * (tp.size ?? 1) }] : [];
+  });
+  // Large pieces choose first.
+  const order = [...spots].sort((a, b) => Number(Boolean(a.model.small)) - Number(Boolean(b.model.small)) || b.size * (b.model.room ?? 1) - a.size * (a.model.room ?? 1));
+  const placed = new Map<(typeof spots)[number], Placement[]>();
+  for (const s of order) {
+    const { tp, model, where, size } = s;
+    const items: Placement[] = [];
+    placed.set(s, items);
+    const put = (p: THREE.Vector3, k: number) => {
+      const [tx, ty, tz] = model.lie ? model.lie(r) : [0, any(r), 0];
+      const scale = size * R * k;
+      items.push({ pos: p.setY(p.y + (model.lift ?? 0) * scale), rot: new THREE.Euler(tx, ty, tz, "YXZ"), scale });
+    };
+    const varied = () => 1 + (model.jitter ?? 0.12) * (r() - 0.5);
+    if (where === "ring") {
+      for (let i = 0; i < tp.count; i++) {
+        const p = pointOnTop(surface.outline, R, ((i + 0.5) / tp.count) * Math.PI * 2, Math.max(0.84, low), surface.y);
+        taken.push({ x: p.x, z: p.z, r: size * R });
+        put(p, 1 + (model.jitter ?? 0.12) * 0.3 * (r() - 0.5));
+      }
+      continue;
     }
-    const core = new THREE.SphereGeometry(0.6, 12, 10);
-    core.translate(0, 0.62, 0);
-    parts.push(core);
-    void r;
-    return mergeGeometries(parts)!;
-  });
-}
-
-function strawberryGeometry() {
-  return geo("strawberry", () => {
-    const pts: THREE.Vector2[] = [];
-    for (let i = 0; i <= 16; i++) {
-      const t = i / 16;
-      const rr = Math.sin(Math.PI * Math.pow(t, 0.8)) * (0.55 + 0.25 * t);
-      pts.push(new THREE.Vector2(Math.max(0.001, rr), t * 1.5));
+    if (where === "back" || where === "middle") {
+      const p = where === "back" ? pointOnTop(surface.outline, R, (222 * Math.PI) / 180, 0.3, surface.y) : new THREE.Vector3(0, surface.y, 0);
+      taken.push({ x: p.x, z: p.z, r: size * (model.room ?? 1) * R });
+      put(p, 1);
+      continue;
     }
-    const g = new THREE.LatheGeometry(pts, 18);
-    g.computeVertexNormals();
-    return g;
-  });
-}
-
-function leafGeometry() {
-  return geo("leaf", () => {
-    const g = new THREE.ConeGeometry(0.5, 0.18, 7, 1, true);
-    g.translate(0, 1.55, 0);
-    return g;
-  });
-}
-
-function flowerGeometry() {
-  return geo("flower", () => {
-    const parts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 6; i++) {
-      const p = new THREE.SphereGeometry(0.5, 10, 8);
-      p.scale(1, 0.22, 0.6);
-      p.translate(0.55, 0.12, 0);
-      p.rotateY((i / 6) * Math.PI * 2);
-      p.rotateZ(0.12);
-      parts.push(p);
+    if (where === "foot") {
+      // Pressed onto the lower side of the cake.
+      for (let i = 0; i < tp.count; i++) {
+        const p = pointOnTop(surface.outline, R, any(r), 1.004, (1 - Math.sqrt(r())) * R * 0.3);
+        put(p, varied());
+      }
+      continue;
     }
-    for (let i = 0; i < 5; i++) {
-      const p = new THREE.SphereGeometry(0.36, 10, 8);
-      p.scale(1, 0.3, 0.6);
-      p.translate(0.32, 0.3, 0);
-      p.rotateY((i / 5) * Math.PI * 2 + 0.4);
-      parts.push(p);
+    for (let i = 0; i < tp.count; i++) {
+      const k = varied();
+      const rad = size * k * R * (model.room ?? 1);
+      let best: { p: THREE.Vector3; score: number; overlap: number } | null = null;
+      const tries = model.small ? 8 : 90;
+      for (let n = 0; n < tries; n++) {
+        let alpha: number;
+        let f: number;
+        let off = 0;
+        if (where === "rim") {
+          alpha = any(r);
+          f = 0.965 - Math.abs(r() - r()) * 0.2;
+        } else if (where === "all") {
+          alpha = any(r);
+          f = Math.sqrt(r()) * 0.94;
+        } else {
+          const t = r() - r();
+          off = Math.abs(t);
+          alpha = (surface.tiered ? CRESCENT - 0.62 : CRESCENT) + t * (surface.tiered ? REACH * 0.8 : REACH) * (model.small ? 1.12 : 1);
+          // The crescent is widest in its middle and tapers to the ends.
+          f = 0.7 + (r() - 0.5) * 0.52 * (1 - off * 0.75);
+          f = Math.min(f, 0.97 - (model.small ? 0.04 : size * 0.95));
+        }
+        if (low) f = low + 0.02 + (1 - low - 0.04) * r();
+        const p = pointOnTop(surface.outline, R, alpha, f, surface.y);
+        let overlap = 0;
+        let gap = 1;
+        for (const c of taken) {
+          const d = Math.hypot(c.x - p.x, c.z - p.z) - c.r - rad;
+          overlap = Math.max(overlap, -d / Math.min(c.r, rad));
+          gap = Math.min(gap, Math.abs(d) / R);
+        }
+        // Close together and near the middle of the crescent, with a little chance.
+        const score = overlap * 4 + (where === "crescent" && taken.length ? gap * 2.2 : 0) + off * 0.5 + r() * 0.12;
+        if (!best || score < best.score) best = { p, score, overlap };
+        if (model.small && overlap < 0.35) break;
+      }
+      if (!best || best.overlap > (model.small ? 1.15 : surface.tiered ? 0.62 : 0.34)) continue;
+      if (!model.small) taken.push({ x: best.p.x, z: best.p.z, r: rad });
+      put(best.p, k);
     }
-    return mergeGeometries(parts)!;
-  });
-}
-
-function leafFlakeGeometry() {
-  return geo("goldleaf", () => {
-    const s = new THREE.Shape();
-    const r = seeded(5);
-    const n = 9;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const rr = 0.6 + r() * 0.5;
-      const x = Math.cos(a) * rr;
-      const y = Math.sin(a) * rr * 0.7;
-      if (i === 0) s.moveTo(x, y);
-      else s.lineTo(x, y);
-    }
-    const g = new THREE.ShapeGeometry(s);
-    g.rotateX(-Math.PI / 2);
-    const p = g.attributes.position!;
-    for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(p.getX(i) * 3) * 0.08 + Math.cos(p.getZ(i) * 4) * 0.05);
-    g.computeVertexNormals();
-    return g;
-  });
-}
-
-function meringueGeometry() {
-  return geo("meringue", () => {
-    const pts: THREE.Vector2[] = [];
-    for (let i = 0; i <= 20; i++) {
-      const t = i / 20;
-      pts.push(new THREE.Vector2(Math.max(0.001, Math.pow(1 - t, 1.6) * 0.7 * (1 + 0.08 * Math.sin(t * 30))), t * 1.3));
-    }
-    const g = new THREE.LatheGeometry(pts, 10);
-    g.computeVertexNormals();
-    return g;
-  });
-}
-
-function macaronGeometry() {
-  return geo("macaron", () => {
-    const top = new THREE.SphereGeometry(0.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2);
-    top.scale(1, 0.5, 1);
-    top.translate(0, 0.42, 0);
-    const bottom = new THREE.SphereGeometry(0.6, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-    bottom.scale(1, 0.5, 1);
-    bottom.translate(0, 0.25, 0);
-    return mergeGeometries([top, bottom])!;
-  });
-}
-
-function curlGeometry() {
-  return geo("curl", () => {
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 40; i++) {
-      const t = i / 40;
-      pts.push(new THREE.Vector3(Math.cos(t * 12) * 0.18, Math.sin(t * 12) * 0.18, t * 1.4 - 0.7));
-    }
-    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.07, 6, false);
-  });
-}
-
-function sailGeometry() {
-  return geo("sail", () => {
-    const g = new THREE.CylinderGeometry(1.2, 1.2, 1.1, 24, 1, true, 0, Math.PI * 0.55);
-    g.translate(0, 0.55, -1.0);
-    return g;
-  });
-}
-
-const SPRINKLE_COLORS = ["#E8607B", "#F4C542", "#6CC1D6", "#FFFFFF", "#9C6ADE", "#7BC67E"];
-
-function surfacePoints(surface: Surface, count: number, seed: number, band: [number, number], arc: [number, number] = [0, Math.PI * 2]): THREE.Vector3[] {
-  const r = seeded(seed);
-  const out: THREE.Vector3[] = [];
-  let guard = 0;
-  while (out.length < count && guard++ < count * 40) {
-    const alpha = arc[0] + r() * (arc[1] - arc[0]);
-    if (surface.cut && inCut(alpha)) continue;
-    const lo = Math.max(band[0], surface.ledge ?? 0);
-    const hi = Math.max(lo + 0.02, band[1]);
-    const f = lo + Math.sqrt(r()) * (hi - lo);
-    out.push(pointOnTop(surface.outline, surface.radius, alpha, f, surface.y));
   }
-  return out;
+  return spots.map((s) => {
+    const items = placed.get(s)!.filter((it) => surface.cut === false || inCut(Math.atan2(it.pos.z, it.pos.x)) === (surface.cut === "slice"));
+    return { model: s.model, color: s.tp.color, items };
+  });
 }
 
-/** Evenly spaced points around the top edge (skipping the cut). */
-function crownPoints(surface: Surface, count: number, f: number, phase = 0): THREE.Vector3[] {
-  const out: THREE.Vector3[] = [];
-  const total = surface.cut ? Math.round(count / 0.75) : count;
-  for (let i = 0; i < total; i++) {
-    const alpha = phase + (i / total) * Math.PI * 2;
-    if (surface.cut && inCut(alpha)) continue;
-    out.push(pointOnTop(surface.outline, surface.radius, alpha, f, surface.y));
-  }
-  return out;
+/** Height and size of something that falls into place and settles, at time t (0 to 1). */
+export function landing(t: number): { up: number; size: number } {
+  if (t <= 0) return { up: 1, size: 0 };
+  if (t >= 1) return { up: 0, size: 1 };
+  const size = Math.min(1, t * 5);
+  if (t < 0.62) return { up: 1 - (t / 0.62) ** 2, size };
+  const b = (t - 0.62) / 0.38;
+  return { up: 0.22 * b * (1 - b) * (1 - b), size };
 }
 
-function Instances({ geometry, material, items, castShadow = true }: { geometry: THREE.BufferGeometry; material: THREE.Material; items: Placement[]; castShadow?: boolean }) {
+function Instances({ geometry, material, items, colors, seed, castShadow = true, falling }: { geometry: THREE.BufferGeometry; material: THREE.Material; items: Placement[]; colors?: string[]; seed: number; castShadow?: boolean; falling?: () => number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
+  const shown = useRef(-1);
   useLayoutEffect(() => {
     const mesh = ref.current;
     if (!mesh) return;
+    const r = seeded(seed + 17);
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     items.forEach((it, i) => {
       q.setFromEuler(it.rot);
       m.compose(it.pos, q, new THREE.Vector3(it.scale, it.scale, it.scale));
       mesh.setMatrixAt(i, m);
-      if (it.color) mesh.setColorAt(i, it.color);
+      if (colors?.length) mesh.setColorAt(i, new THREE.Color(colors[Math.floor(r() * colors.length)]!));
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
-  }, [items]);
+    shown.current = -1;
+  }, [items, colors, seed]);
+  // While the cake is being decorated the pieces come down one after another, turning as they fall.
+  useFrame(() => {
+    const mesh = ref.current;
+    if (!falling || !mesh) return;
+    const p = falling();
+    if (p === shown.current) return;
+    shown.current = p;
+    mesh.visible = p > 0;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const turn = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    const at = new THREE.Vector3();
+    items.forEach((it, i) => {
+      const late = (Math.abs(Math.sin((i + 1) * 12.9898 + seed * 4.1) * 43758.5453) % 1) * 0.62;
+      const t = (p - late) / 0.38;
+      const { up: h, size } = landing(t);
+      at.copy(it.pos);
+      at.y += h * 1.5;
+      q.setFromEuler(it.rot).premultiply(turn.setFromAxisAngle(up, h * 2.4));
+      m.compose(at, q, new THREE.Vector3().setScalar(Math.max(1e-4, it.scale * size)));
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  });
   if (items.length === 0) return null;
-  return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow={castShadow} />;
+  return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow={castShadow} receiveShadow frustumCulled={!falling} />;
 }
 
-export function Topping({ topping, surface, seed, decorColor, scale }: { topping: SpecTopping; surface: Surface; seed: number; decorColor: string; scale?: number }) {
-  // Decorations are sized from the surface they sit on, unless a size is given.
-  const R = scale !== undefined ? scale / 0.07 : surface.radius;
-  const parts = useMemo(() => {
-    const r = seeded(seed * 7 + topping.count);
-    const rot = () => new THREE.Euler(r() * 0.4 - 0.2, r() * Math.PI * 2, r() * 0.4 - 0.2);
-    const list: { geometry: THREE.BufferGeometry; material: THREE.Material; items: Placement[] }[] = [];
-    const add = (geometry: THREE.BufferGeometry, material: THREE.Material, pts: THREE.Vector3[], scale: number, opts: { lift?: number; jitter?: number; rotate?: () => THREE.Euler; colors?: string[] } = {}) =>
-      list.push({
-        geometry,
-        material,
-        items: pts.map((p) => ({
-          pos: p.clone().add(new THREE.Vector3(0, opts.lift ?? 0, 0)),
-          rot: (opts.rotate ?? rot)(),
-          scale: scale * (1 + ((opts.jitter ?? 0.2) * (r() - 0.5))),
-          color: opts.colors ? new THREE.Color(opts.colors[Math.floor(r() * opts.colors.length)]!) : undefined,
+/** All decorations of one surface, arranged together. */
+export function Garnish({ toppings, surface, seed, decorColor, falling }: { toppings: SpecTopping[]; surface: Surface; seed: number; decorColor: string; falling?: () => number }) {
+  const drawn = useMemo(
+    () =>
+      arrange(toppings, surface, seed).flatMap((s) =>
+        s.model.parts.map((p) => ({
+          geometry: p.geometry(),
+          material: p.material(s.color, decorColor),
+          colors: typeof p.colors === "function" ? p.colors(s.color) : p.colors,
+          items: s.items,
         })),
-      });
-    const n = topping.count;
-    switch (topping.model) {
-      case "raspberry":
-        add(raspberryGeometry(), plainMaterial(topping.color ?? "#B3203A", { roughness: 0.45, clearcoat: 0.4 }), crownPoints(surface, n, 0.78, 0.3), R * 0.07);
-        break;
-      case "berries":
-        add(raspberryGeometry(), plainMaterial("#B3203A", { roughness: 0.45, clearcoat: 0.4 }), surfacePoints(surface, Math.ceil(n / 2), seed, [0.55, 0.85], [Math.PI * 0.6, Math.PI * 1.6]), R * 0.065);
-        add(new THREE.SphereGeometry(1, 14, 10), plainMaterial("#2F2C5C", { roughness: 0.55 }), surfacePoints(surface, Math.floor(n / 2), seed + 3, [0.5, 0.85], [Math.PI * 0.6, Math.PI * 1.6]), R * 0.045, { lift: R * 0.04 });
-        break;
-      case "blueberry":
-        add(new THREE.SphereGeometry(1, 14, 10), plainMaterial("#2F2C5C", { roughness: 0.55 }), surfacePoints(surface, n, seed, [0.4, 0.85]), R * 0.05, { lift: R * 0.045 });
-        break;
-      case "strawberry": {
-        const pts = crownPoints(surface, n, 0.72, 0.15);
-        add(strawberryGeometry(), plainMaterial(topping.color ?? "#C8202F", { roughness: 0.3, clearcoat: 0.6 }), pts, R * 0.11, { rotate: () => new THREE.Euler(r() * 0.5, r() * 6, r() * 0.5) });
-        break;
-      }
-      case "pistachio":
-        add(new THREE.DodecahedronGeometry(1, 0), plainMaterial("#93A85A", { roughness: 0.7 }), surfacePoints(surface, n, seed, [0.7, 0.98]), R * 0.022, {
-          lift: R * 0.01,
-          jitter: 0.8,
-          colors: ["#93A85A", "#A8BD6B", "#7D8F45", "#8E5A6B"],
-        });
-        break;
-      case "hazelnut":
-        add(new THREE.SphereGeometry(1, 14, 10), plainMaterial("#8A5A32", { roughness: 0.5, clearcoat: 0.3 }), crownPoints(surface, n, 0.8, 0.5), R * 0.06, { lift: R * 0.05 });
-        break;
-      case "coconut":
-        add(leafFlakeGeometry(), plainMaterial("#F7F3EC", { roughness: 0.8 }), surfacePoints(surface, n, seed, [0, 0.95]), R * 0.05, { lift: 0.004, rotate: () => new THREE.Euler(r() * 0.8, r() * 6, r() * 0.8) });
-        break;
-      case "sprinkles":
-        add(new THREE.CapsuleGeometry(0.25, 1, 2, 6), plainMaterial("#ffffff", { roughness: 0.4 }), surfacePoints(surface, n, seed, [0, 0.95]), R * 0.012, {
-          lift: 0.006,
-          rotate: () => new THREE.Euler(Math.PI / 2, r() * 6, 0),
-          colors: SPRINKLE_COLORS,
-        });
-        break;
-      case "crumbs":
-        add(new THREE.DodecahedronGeometry(1, 0), plainMaterial(topping.color ?? "#8E1F2C", { roughness: 0.95 }), surfacePoints(surface, n, seed, [0.75, 1]), R * 0.02, { jitter: 0.9 });
-        break;
-      case "halva":
-        add(new THREE.DodecahedronGeometry(1, 0), plainMaterial("#E0CFAA", { roughness: 0.9 }), surfacePoints(surface, n, seed, [0.1, 0.9]), R * 0.035, { jitter: 0.8 });
-        break;
-      case "clementine":
-        add(new THREE.CylinderGeometry(1, 1, 0.25, 16, 1, false, 0, Math.PI), plainMaterial("#E8761C", { roughness: 0.3, clearcoat: 0.8 }), crownPoints(surface, n, 0.65, 0.2), R * 0.09, {
-          lift: R * 0.06,
-          rotate: () => new THREE.Euler(Math.PI / 2 - 0.3, r() * 6, 0),
-        });
-        break;
-      case "flower":
-        add(flowerGeometry(), plainMaterial(topping.color ?? "#F3D4DA", { roughness: 0.6 }), surfacePoints(surface, n, seed, [0.45, 0.9], [Math.PI * 0.7, Math.PI * 1.5]), Math.max(R * 0.2, 0.12), {
-          colors: [topping.color ?? "#E9C6CC", "#FFFFFF", "#F2D9C4"],
-        });
-        break;
-      case "goldleaf":
-        add(leafFlakeGeometry(), metalMaterial(topping.color ?? "#D4AF5A"), surfacePoints(surface, n + 3, seed, [0.45, 0.95], [Math.PI * 0.65, Math.PI * 1.45]), R * 0.085, { lift: 0.004, jitter: 0.6 });
-        break;
-      case "macaron":
-        add(macaronGeometry(), plainMaterial(topping.color && topping.color !== "#ffffff" ? topping.color : "#E9B7BE", { roughness: 0.65 }), crownPoints(surface, n, 0.72, 0.4), R * 0.11, {
-          rotate: () => new THREE.Euler(-0.5 - r() * 0.3, r() * 6, 0),
-          colors: ["#E9B7BE", "#B8D08B", "#F4E1A6", "#C9A9D9", "#FFFFFF"],
-        });
-        break;
-      case "meringue":
-        add(meringueGeometry(), plainMaterial("#FBF6EE", { roughness: 0.7 }), surfacePoints(surface, n, seed, [0.2, 0.86]), Math.max(R * 0.13, 0.09));
-        break;
-      case "sail":
-        add(sailGeometry(), plainMaterial("#3A2016", { roughness: 0.25, clearcoat: 0.6 }), [new THREE.Vector3(0, surface.y, 0)], R * 0.55, { rotate: () => new THREE.Euler(0, Math.PI * 1.25, 0) });
-        break;
-      case "pearl":
-        add(new THREE.SphereGeometry(1, 14, 10), metalMaterial(decorColor), crownPoints(surface, n, 0.96), R * 0.022, { lift: R * 0.02, jitter: 0.05 });
-        break;
-      case "fig":
-        add(new THREE.SphereGeometry(1, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), plainMaterial("#5B2A4A", { roughness: 0.5 }), crownPoints(surface, n, 0.65, 0.6), R * 0.09, {
-          rotate: () => new THREE.Euler(-Math.PI / 2 + 0.3, r() * 6, 0),
-        });
-        break;
-      case "pomegranate":
-        add(new THREE.SphereGeometry(1, 10, 8), plainMaterial("#A6122B", { roughness: 0.15, clearcoat: 1 }), surfacePoints(surface, n, seed, [0, 0.9]), R * 0.018, { lift: R * 0.015 });
-        break;
-      case "curl":
-        add(curlGeometry(), plainMaterial("#3A2016", { roughness: 0.4, clearcoat: 0.4 }), surfacePoints(surface, n, seed, [0.2, 0.8]), R * 0.09, { lift: R * 0.03 });
-        break;
-      case "truffle":
-        add(new THREE.SphereGeometry(1, 16, 12), plainMaterial("#2A170F", { roughness: 0.9 }), crownPoints(surface, n, 0.72, 0.1), R * 0.06, { lift: R * 0.055 });
-        break;
-      case "nibs":
-        add(new THREE.DodecahedronGeometry(1, 0), plainMaterial("#3A2016", { roughness: 0.6 }), surfacePoints(surface, n, seed, [0, 0.95]), R * 0.014, { jitter: 0.9 });
-        break;
-      default:
-        break;
-    }
-    return list;
-  }, [topping, surface, seed, decorColor, R]);
+      ),
+    [toppings, surface, seed, decorColor],
+  );
   return (
     <>
-      {parts.map((p, i) => (
-        <Instances key={i} geometry={p.geometry} material={p.material} items={p.items} />
+      {drawn.map((d, i) => (
+        <Instances key={i} geometry={d.geometry} material={d.material} items={d.items} colors={d.colors} seed={seed + i} falling={falling} />
       ))}
-      {topping.model === "strawberry" ? (
-        <Instances geometry={leafGeometry()} material={plainMaterial("#3F7A3A", { roughness: 0.6 })} items={parts[0]?.items ?? []} castShadow={false} />
-      ) : null}
     </>
   );
 }
 
-/** Candles stand on the top tier; flames glow. */
+/** One piece by itself, `size` from its middle to its edge (for small pastries). */
+export function Piece({ model, position, size, color, rotation, seed = 1, decorColor = "#E2B85C" }: { model: string; position: [number, number, number]; size: number; color?: string; rotation?: [number, number, number]; seed?: number; decorColor?: string }) {
+  const def = MODELS[model];
+  if (!def) return null;
+  const r = seeded(seed * 31 + 3);
+  const rot = rotation ?? (def.lie ? def.lie(r) : [0, any(r), 0]);
+  return (
+    <group position={[position[0], position[1] + (rotation ? 0 : (def.lift ?? 0) * size), position[2]]} rotation={new THREE.Euler(rot[0], rot[1], rot[2], "YXZ")} scale={size}>
+      {def.parts.map((p, i) => {
+        const colors = typeof p.colors === "function" ? p.colors(color) : p.colors;
+        const tint = color && colors?.includes(color) ? color : colors?.[Math.floor(r() * colors.length)];
+        return <Tinted key={i} geometry={p.geometry()} material={p.material(color, decorColor)} tint={tint} />;
+      })}
+    </group>
+  );
+}
+
+/** A mesh whose shared material is tinted for this piece only. */
+function Tinted({ geometry, material, tint }: { geometry: THREE.BufferGeometry; material: THREE.Material; tint?: string }) {
+  const mat = useMemo(() => {
+    if (!tint) return material;
+    const m = material.clone() as THREE.MeshStandardMaterial;
+    m.color = new THREE.Color(tint);
+    return m;
+  }, [material, tint]);
+  return <mesh geometry={geometry} material={mat} castShadow receiveShadow />;
+}
+
+/** Candles stand together on the far side of the top tier; flames glow. */
 export function Candles({ surface, model, count }: { surface: Surface; model: string; count: number }) {
-  const items = useMemo(() => {
-    const pts = crownPoints(surface, Math.max(1, Math.min(count, 12)), 0.45, 1.2);
-    return pts.map((p) => ({ pos: p, rot: new THREE.Euler(), scale: 1 }));
-  }, [surface, count]);
   const R = surface.radius;
-  // Number candles: tall gold candles (the numbers themselves are piped by hand to order).
-  if (model === "number") {
+  const items = useMemo(() => {
+    const n = Math.max(1, Math.min(count, 12));
+    return Array.from({ length: n }, (_, i) => {
+      const a = (222 * Math.PI) / 180 + ((i - (n - 1) / 2) * Math.PI) / Math.max(5, n * 0.75);
+      return { pos: pointOnTop(surface.outline, R, a, n === 1 ? 0.1 : 0.36, surface.y), rot: new THREE.Euler(0, i * 1.3, 0), scale: R * 0.023 * (1 - (i % 2) * 0.12) };
+    });
+  }, [surface, count, R]);
+  const flame = plainMaterial("#FFC46B", { emissive: "#FFA63A" });
+  if (model === "sparklers")
     return (
       <>
         {items.map((it, i) => (
           <group key={i} position={it.pos}>
-            <mesh position={[0, R * 0.2, 0]} castShadow material={metalMaterial("#D9B866")}>
-              <cylinderGeometry args={[R * 0.03, R * 0.03, R * 0.4, 12]} />
+            <mesh position={[0, R * 0.3, 0]} castShadow material={metalMaterial("#C9CDD2")}>
+              <cylinderGeometry args={[R * 0.006, R * 0.006, R * 0.6, 8]} />
             </mesh>
-            <mesh position={[0, R * 0.44, 0]} material={plainMaterial("#FFB547", { emissive: "#FF9A2E" })}>
-              <sphereGeometry args={[R * 0.03, 10, 8]} />
+            <mesh position={[0, R * 0.62, 0]} material={flame}>
+              <sphereGeometry args={[R * 0.035, 12, 10]} />
             </mesh>
           </group>
         ))}
       </>
     );
-  }
-  const sparkler = model === "sparklers";
+  // Number candles: tall gold candles (the numbers themselves are piped by hand to order).
+  const gold = model === "number";
   return (
     <>
-      {items.map((it, i) => (
-        <group key={i} position={it.pos}>
-          <mesh position={[0, R * (sparkler ? 0.3 : 0.15), 0]} castShadow material={sparkler ? metalMaterial("#BFC3C7") : plainMaterial(["#F2C1CB", "#BFE0EA", "#F6E3A1"][i % 3]!, { roughness: 0.5 })}>
-            <cylinderGeometry args={[R * (sparkler ? 0.006 : 0.018), R * (sparkler ? 0.006 : 0.018), R * (sparkler ? 0.6 : 0.3), 8]} />
-          </mesh>
-          <mesh position={[0, R * (sparkler ? 0.62 : 0.34), 0]} material={plainMaterial("#FFB547", { emissive: "#FF9A2E" })}>
-            <sphereGeometry args={[R * (sparkler ? 0.035 : 0.025), 10, 8]} />
-          </mesh>
-        </group>
-      ))}
+      <Instances geometry={G.candleGeometry()} material={gold ? metalMaterial("#E2B85C", 0.22) : plainMaterial("#ffffff", { roughness: 0.4, painted: true, depth: 0.02 })} items={items} seed={1} />
+      <Instances geometry={G.flameGeometry()} material={flame} items={items} seed={1} castShadow={false} />
     </>
   );
 }
 
 /** A light dusting (cocoa or icing sugar) over the top, following the cake's outline. */
 export function Dusting({ surface, color }: { surface: Surface; color: string }) {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color, roughness: 1, transparent: true, alphaMap: dustTexture(), opacity: 0.85, depthWrite: false }), [color]);
-  const g = useMemo(() => slabGeometry(surface.outline, surface.radius * 0.99, 0.002, surface.cut), [surface]);
+  const mat = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 1, transparent: true, alphaMap: dustTexture(), opacity: 0.85, depthWrite: false });
+    m.userData = { grain: "dust" };
+    return m;
+  }, [color]);
+  const g = useMemo(() => slabGeometry(surface.outline, surface.radius * 0.96, 0.002, surface.cut !== false), [surface]);
   return <mesh geometry={g} position={[0, surface.y + 0.001, 0]} material={mat} />;
 }

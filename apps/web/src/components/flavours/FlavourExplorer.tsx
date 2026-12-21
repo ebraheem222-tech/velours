@@ -6,8 +6,8 @@ import { ALLERGENS, ALLERGEN_NAMES, FLAVOUR_PAIRS, FLAVOUR_TEXTURE_NAMES, FLAVOU
 import { fmt } from "@/lib/fmt";
 import { useStore } from "@/lib/store-context";
 import type { ProductCard as Card } from "@/lib/types";
+import { FlavourArt } from "../FlavourArt";
 import { ProductCard } from "../store/ProductCard";
-import { FlavourArt } from "./FlavourArt";
 
 export type FlavourWithProducts = Flavour & { products: Card[] };
 
@@ -24,7 +24,12 @@ export function FlavourExplorer({ flavours, variant }: { flavours: FlavourWithPr
   const current: FlavourKey = isFlavour(fromUrl) ? fromUrl : "dark-chocolate";
   const f = flavours.find((x) => x.key === current) ?? flavours[0]!;
   const [without, setWithout] = useState<AllergenKey[]>([]);
-  const choose = (k: FlavourKey) => router.replace(`${path}?f=${k}`, { scroll: false });
+  // The flavour the page opens with is shown at once; a chosen one arrives with a little movement.
+  const [chosen, setChosen] = useState(false);
+  const choose = (k: FlavourKey) => {
+    setChosen(true);
+    router.replace(`${path}?f=${k}`, { scroll: false });
+  };
   const t = (x: Parameters<typeof pickText>[0]) => pickText(x, locale);
 
   // Leaving an allergen out only keeps cakes whose allergen list the kitchen has confirmed.
@@ -39,7 +44,7 @@ export function FlavourExplorer({ flavours, variant }: { flavours: FlavourWithPr
         <nav className="flavour-index" aria-label={m.flavours.title}>
           <ol role="tablist" aria-orientation="vertical">
             {FLAVOURS.map((x) => (
-              <li key={x.key}>
+              <li key={x.key} role="presentation">
                 <button
                   type="button"
                   role="tab"
@@ -74,13 +79,13 @@ export function FlavourExplorer({ flavours, variant }: { flavours: FlavourWithPr
             } as React.CSSProperties
           }
         >
-          <div className="flavour-stage" aria-hidden="true" key={f.key}>
+          <div className="flavour-stage" aria-hidden="true" key={f.key} data-first={chosen ? undefined : "true"}>
             <span className="flavour-motion">
               {Array.from({ length: 9 }, (_, i) => (
                 <i key={i} style={{ "--i": i } as React.CSSProperties} />
               ))}
             </span>
-            <FlavourArt flavour={f} className="flavour-art" />
+            <FlavourArt flavour={f.key} className="flavour-art" priority />
           </div>
           <div className="flavour-copy">
             <h2 className="display flavour-name">{t(f.name)}</h2>

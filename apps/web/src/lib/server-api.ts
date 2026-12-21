@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
-import { isThemeKey, resolveTheme, type Locale } from "@velours/shared";
+import { isThemeKey, resolveTheme, type Locale, type ThemeDefinition } from "@velours/shared";
 import type { Bootstrap, HomeSectionData } from "./types";
 
 const API = process.env.API_INTERNAL_URL ?? "http://localhost:4050";
@@ -63,16 +63,25 @@ export const getHome = cache((locale: Locale) => apiGet<{ sections: HomeSectionD
 
 /**
  * The theme to draw the store in: the published one, or in development a theme chosen with
- * ?theme=<key> (see proxy.ts), so all six can be checked without publishing.
+ * ?theme=<key> (see proxy.ts), so all eight can be checked without publishing. When the theme has a
+ * light or dark counterpart, the visitor's own choice (the switch in the header, kept in the
+ * vl_mode cookie) decides which of the two is drawn; `other` is the one not shown.
  */
-export const getTheme = cache(async (locale: Locale) => {
+export const getThemes = cache(async (locale: Locale): Promise<{ theme: ThemeDefinition; other: ThemeDefinition | null }> => {
   const boot = await getBootstrap(locale);
+  const jar = await cookies();
+  let theme = resolveTheme(boot.theme.key, boot.theme.overrides);
   if (process.env.NODE_ENV !== "production") {
-    const dev = (await cookies()).get("vl_dev_theme")?.value;
-    if (isThemeKey(dev) && dev !== boot.theme.key) return resolveTheme(dev);
+    const dev = jar.get("vl_dev_theme")?.value;
+    if (isThemeKey(dev) && dev !== boot.theme.key) theme = resolveTheme(dev);
   }
-  return resolveTheme(boot.theme.key, boot.theme.overrides);
+  if (!theme.counterpart) return { theme, other: null };
+  // The merchant's colour changes belong to the published version; its typefaces apply to both.
+  const other = resolveTheme(theme.counterpart, theme.key === boot.theme.key ? { fonts: boot.theme.overrides?.fonts } : null);
+  const mode = jar.get("vl_mode")?.value;
+  return mode === other.mode ? { theme: other, other: theme } : { theme, other };
 });
+export const getTheme = cache(async (locale: Locale) => (await getThemes(locale)).theme);
 
 /** A content page written in the admin (about, FAQ, delivery, policies, weddings…). */
 export const getPage = cache((slug: string, locale: Locale) => apiFind<import("@/components/content/PageBlocks").PageContent>(`/api/v1/pages/${slug}`, { locale, revalidate: 60 }));

@@ -4,7 +4,7 @@ import { isLocale, pickText, type LocalizedText } from "@velours/shared";
 import { Listing } from "@/components/catalog/Listing";
 import { CategoryStrip, PageHead } from "@/components/catalog/PageHead";
 import { readListing } from "@/lib/listing";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { pageMeta } from "@/lib/seo";
 import { apiFind, getBootstrap, getTheme } from "@/lib/server-api";
 import type { Category } from "@/lib/types";
@@ -34,7 +34,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   if (!isLocale(locale)) notFound();
   const [c, boot, theme, sp] = await Promise.all([find(slug, locale), getBootstrap(locale), getTheme(locale), searchParams]);
   if (!c) notFound();
-  const m = messages(locale);
+  const m = await getMessages(locale);
   return (
     <>
       <PageHead
@@ -45,10 +45,11 @@ export default async function CategoryPage({ params, searchParams }: Props) {
         crumbs={[{ href: `/${locale}/shop`, label: m.nav.allProducts }]}
       />
       <CategoryStrip
+        locale={locale}
         current={c.slug}
         allHref={`/${locale}/shop`}
         allLabel={m.nav.allProducts}
-        categories={boot.categories.map((x) => ({ slug: x.slug, label: pickText(x.name, locale), href: `/${locale}/c/${x.slug}` }))}
+        categories={boot.categories.map((x) => ({ slug: x.slug, label: pickText(x.name, locale), href: `/${locale}/c/${x.slug}`, image: x.image }))}
       />
       <Listing locale={locale} m={m} theme={theme} state={readListing(sp)} path={`/c/${c.slug}`} base={{ category: c.slug }} />
     </>

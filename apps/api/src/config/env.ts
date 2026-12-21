@@ -18,6 +18,8 @@ const schema = z
     REDIS_URL: z.string().optional(),
     PUBLIC_WEB_URL: z.string().url().default("http://localhost:3050"),
     API_PUBLIC_URL: z.string().url().default("http://localhost:4050"),
+    /** The admin app itself. On this computer it is also opened at its own port, e.g. http://localhost:3060/admin. */
+    ADMIN_INTERNAL_URL: z.string().url().default("http://localhost:3060"),
     APP_SECRET: z.string().optional(),
     COOKIE_SECURE: z.string().optional(),
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),

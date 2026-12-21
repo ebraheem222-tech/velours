@@ -1,12 +1,12 @@
 import type { LocalizedText } from "./locales";
 
 /**
- * The six curated themes. A theme is more than colours: it picks the typefaces for each script,
+ * The eight curated themes. A theme is more than colours: it picks the typefaces for each script,
  * the hero composition, which product-card style each section uses, the layout of several
  * homepage sections, textures, ornaments, button shape, motion presets and the 3D lighting.
  * The merchant chooses one in the admin (draft, preview, publish) and may override fonts and colours.
  */
-export const THEME_KEYS = ["noir", "parisian", "strawberry", "pistachio", "royal", "artisan"] as const;
+export const THEME_KEYS = ["noir", "parisian", "strawberry", "pistachio", "royal", "artisan", "rose", "roseNoir"] as const;
 export type ThemeKey = (typeof THEME_KEYS)[number];
 
 export const CARD_STYLES = [
@@ -20,6 +20,7 @@ export const CARD_STYLES = [
   "interactive",
   "gift",
   "magazine",
+  "glaze",
 ] as const;
 export type CardStyle = (typeof CARD_STYLES)[number];
 
@@ -31,12 +32,14 @@ export const FONT_KEYS = [
   "gilda",
   "marcellus",
   "familjen",
+  "yeseva",
   "jost",
   "outfit",
   "figtree",
   "ebGaramond",
   "newsreader",
   "reemKufi",
+  "elMessiri",
   "amiri",
   "marhey",
   "lateef",
@@ -56,12 +59,14 @@ export const FONT_SCRIPTS: Record<FontKey, ("latin" | "arabic" | "hebrew")[]> = 
   gilda: ["latin"],
   marcellus: ["latin"],
   familjen: ["latin"],
+  yeseva: ["latin"],
   jost: ["latin"],
   outfit: ["latin"],
   figtree: ["latin"],
   ebGaramond: ["latin"],
   newsreader: ["latin"],
   reemKufi: ["arabic", "latin"],
+  elMessiri: ["arabic", "latin"],
   amiri: ["arabic", "latin"],
   marhey: ["arabic", "latin"],
   lateef: ["arabic", "latin"],
@@ -94,25 +99,29 @@ export interface ThemeFonts {
   bodyHebrew: FontKey;
 }
 
-export type HeroComposition = "spotlight" | "vitrine" | "composition" | "garden" | "procession" | "workbench";
-export type CollectionsLayout = "filmstrip" | "arches" | "blobs" | "plinths" | "tiers" | "grid";
-export type FlavourLayout = "orbit" | "index" | "swatches" | "garden" | "ribbons" | "table";
+export type HeroComposition = "spotlight" | "vitrine" | "composition" | "garden" | "procession" | "workbench" | "theatre";
+export type CollectionsLayout = "filmstrip" | "arches" | "blobs" | "plinths" | "tiers" | "grid" | "loges";
+export type FlavourLayout = "orbit" | "index" | "swatches" | "garden" | "ribbons" | "table" | "drops";
 export type Texture = "none" | "grain" | "paper" | "silk" | "linen" | "flour";
 export type Ornament = "none" | "hairline" | "organic" | "botanical" | "filigree" | "stamp";
 export type Reveal = "mask" | "fade" | "bloom" | "rise" | "curtain" | "cut";
-export type Particles = "cocoa" | "sugar" | "seeds" | "pistachio" | "gold" | "flour";
+export type Particles = "cocoa" | "sugar" | "seeds" | "pistachio" | "gold" | "flour" | "motes";
 
 export interface ThemeDefinition {
   key: ThemeKey;
   name: LocalizedText;
   summary: LocalizedText;
   mode: "dark" | "light";
+  /** The same design in the other light. Visitors can then switch between the two in the header. */
+  counterpart?: ThemeKey;
   colors: ThemeColors;
   fonts: ThemeFonts;
   type: {
     /** Modular scale ratio for headings. */
     scale: number;
     displayWeight: number;
+    /** Heading weight for Arabic, when the Arabic face needs a different one. */
+    displayWeightArabic?: number;
     /** Letter spacing for Latin display text, in em. Arabic and Hebrew are never tracked. */
     displayTracking: number;
     displayLineHeight: number;
@@ -431,6 +440,106 @@ export const THEMES: Record<ThemeKey, ThemeDefinition> = {
       environment: 0.9,
       exposure: 1.0,
       particle: "#FFFFFF",
+    },
+  },
+  rose: {
+    key: "rose",
+    name: { en: "Rose Velours", ar: "روز ڤيلور", he: "רוז ולור" },
+    summary: {
+      en: "Sugar-icing pink and black cherry. Satin curtains open on the cake like a stage, and glaze pours in each flavour's colour.",
+      ar: "وردي السكّر وكرز أسود. ستائر ساتان تنفتح على الكعكة كأنها على مسرح، وتغطية تنسكب بلون كل نكهة.",
+      he: "ורוד סוכר ודובדבן שחור. וילונות סאטן נפתחים על העוגה כמו על במה, וציפוי נשפך בצבע של כל טעם.",
+    },
+    mode: "light",
+    counterpart: "roseNoir",
+    colors: {
+      ground: "#FDE8ED",
+      surface: "#FFF6F8",
+      surfaceAlt: "#F9CBD7",
+      ink: "#3F0A1F",
+      inkMuted: "#7B3350",
+      line: "#F1BACA",
+      accent: "#AE1450",
+      accentInk: "#FFF6F8",
+      highlight: "#D94A78",
+    },
+    fonts: {
+      displayLatin: "yeseva",
+      bodyLatin: "figtree",
+      displayArabic: "elMessiri",
+      bodyArabic: "readex",
+      displayHebrew: "frankRuhl",
+      bodyHebrew: "plexHebrew",
+    },
+    type: { scale: 1.414, displayWeight: 400, displayWeightArabic: 600, displayTracking: -0.01, displayLineHeight: 1.04 },
+    shape: { control: 999, media: 28, button: "pill" },
+    shadow: "soft",
+    texture: "none",
+    ornament: "none",
+    hero: "theatre",
+    cards: { grid: "glaze", featured: "glaze", bestsellers: "glaze", gifts: "gift", seasonal: "cinematic" },
+    layouts: { collections: "loges", flavours: "drops" },
+    motion: { ease: "expo.out", duration: 1.1, stagger: 0.07, reveal: "curtain", parallax: 0.2, particles: "motes" },
+    scene: {
+      background: "#FAD6DF",
+      floor: "#C9647F",
+      key: "#FFF3EE",
+      keyIntensity: 2.8,
+      fill: "#FFC2D1",
+      rim: "#FFFFFF",
+      environment: 1.1,
+      exposure: 1.05,
+      particle: "#FFFFFF",
+    },
+  },
+  roseNoir: {
+    key: "roseNoir",
+    name: { en: "Rose Noir", ar: "روز نوار", he: "רוז נואר" },
+    summary: {
+      en: "The same stage after dark: black cherry velvet, pink light, and the cake under the beam.",
+      ar: "المسرح نفسه بعد الغروب: مخمل بلون الكرز الأسود وضوء وردي والكعكة تحت الشعاع.",
+      he: "אותה במה אחרי רדת החשכה: קטיפת דובדבן שחור, אור ורוד והעוגה תחת האלומה.",
+    },
+    mode: "dark",
+    counterpart: "rose",
+    colors: {
+      ground: "#1F0712",
+      surface: "#2D0C1B",
+      surfaceAlt: "#451529",
+      ink: "#FFE6ED",
+      inkMuted: "#E0A9BB",
+      line: "#5A2239",
+      accent: "#FF9DB8",
+      accentInk: "#2B0614",
+      highlight: "#FF6F98",
+    },
+    fonts: {
+      displayLatin: "yeseva",
+      bodyLatin: "figtree",
+      displayArabic: "elMessiri",
+      bodyArabic: "readex",
+      displayHebrew: "frankRuhl",
+      bodyHebrew: "plexHebrew",
+    },
+    type: { scale: 1.414, displayWeight: 400, displayWeightArabic: 600, displayTracking: -0.01, displayLineHeight: 1.04 },
+    shape: { control: 999, media: 28, button: "pill" },
+    shadow: "glow",
+    texture: "grain",
+    ornament: "none",
+    hero: "theatre",
+    cards: { grid: "glaze", featured: "glaze", bestsellers: "glaze", gifts: "gift", seasonal: "cinematic" },
+    layouts: { collections: "loges", flavours: "drops" },
+    motion: { ease: "expo.out", duration: 1.1, stagger: 0.07, reveal: "curtain", parallax: 0.2, particles: "motes" },
+    scene: {
+      background: "#1F0712",
+      floor: "#14030B",
+      key: "#FFDDE4",
+      keyIntensity: 3.4,
+      fill: "#9A2F57",
+      rim: "#FF8FB0",
+      environment: 0.75,
+      exposure: 1.08,
+      particle: "#FFB3C7",
     },
   },
 };

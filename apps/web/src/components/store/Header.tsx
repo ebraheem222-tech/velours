@@ -1,12 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import { CardLink as Link } from "./CardLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LOCALE_NAMES, LOCALES, type LocalizedText } from "@velours/shared";
 import { useCart, useMe, useWishlist } from "@/lib/hooks";
 import { useStore } from "@/lib/store-context";
 import { useUi } from "@/lib/ui-store";
+import { ThemeSwitch } from "./ThemeSwitch";
 import { IconBag, IconChevron, IconHeart, IconMenu, IconSearch, IconUser } from "../Icons";
 
 export interface NavCategory {
@@ -37,7 +38,7 @@ export function LanguageLinks({ className }: { className?: string }) {
               hrefLang={l}
               lang={l}
               aria-current={l === locale ? "true" : undefined}
-              className={`lang-link rounded-full px-2 py-1 text-sm ${l === locale ? "font-semibold" : "opacity-70 hover:opacity-100"}`}
+              className={`lang-link rounded-full px-2 py-1 text-sm ${l === locale ? "font-semibold" : "opacity-85 hover:opacity-100"}`}
             >
               {LOCALE_NAMES[l]}
             </a>
@@ -142,6 +143,7 @@ export function Header({ categories, storeName }: { categories: NavCategory[]; s
 
   const actions = (
     <div className="flex items-center gap-0.5">
+      <ThemeSwitch />
       <button type="button" className="icon-btn" aria-label={m.common.search} onClick={() => ui.set({ searchOpen: true })}>
         <IconSearch />
       </button>
@@ -154,7 +156,11 @@ export function Header({ categories, storeName }: { categories: NavCategory[]; s
       </Link>
       <button type="button" className="icon-btn" aria-label={`${m.common.bag} (${count})`} onClick={() => ui.set({ cartOpen: true })}>
         <IconBag />
-        {count > 0 ? <span className="badge">{count}</span> : null}
+        {count > 0 ? (
+          <span key={count} className="badge badge-pop">
+            {count}
+          </span>
+        ) : null}
       </button>
     </div>
   );

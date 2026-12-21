@@ -4,6 +4,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { formatMoney, pickText, type Locale, type LocalizedText, type ThemeKey } from "@velours/shared";
 import type { Messages } from "./messages";
+import type { Mode, ThemeFaces } from "./theme-mode";
 
 export interface StoreInfo {
   locale: Locale;
@@ -12,6 +13,10 @@ export interface StoreInfo {
   demoMode: boolean;
   storeName: string;
   themeKey: ThemeKey;
+  /** Light or dark, as the server drew the page. */
+  mode: Mode;
+  /** The theme's light and dark versions, when it has both. */
+  faces: ThemeFaces | null;
   timezone: string;
   /** "VAT" in the visitor's language, when prices include or add tax. */
   taxLabel: string;

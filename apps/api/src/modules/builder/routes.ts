@@ -122,7 +122,7 @@ export function builderRoutes(svc: Services) {
         if (!file) throw badRequest("no_file", "Choose a photo");
         const kind = sniff(file.buffer);
         if (kind?.kind !== "image") throw badRequest("not_an_image", "Upload a JPEG, PNG, WebP or AVIF photo");
-        const img = await processImage(file.buffer);
+        const img = await processImage(file.buffer, { variants: false });
         const key = `references/${new Date().toISOString().slice(0, 7)}/${randomToken(12)}.webp`;
         await svc.storage.put(key, img.original, "image/webp", true);
         const media = await db.media.create({

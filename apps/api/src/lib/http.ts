@@ -5,6 +5,7 @@ import { z, type ZodType } from "zod";
 import type { Services } from "./context";
 import { forbidden, HttpError, unauthorized } from "./errors";
 import { LIMITS, type LimitName } from "./rate-limit";
+import { shieldOf } from "./shield";
 
 /**
  * One place to declare an endpoint: method, path, who may call it, rate limit, and the Zod schemas
@@ -117,6 +118,8 @@ export function route<
     const limit = LIMITS[limitName];
     const hit = await svc.limiter.hit(`${limitName}:${clientKey(req)}`, limit.limit, limit.window);
     if (!hit.ok) {
+      // Somebody who keeps hitting the limit is flooding the store.
+      void shieldOf(svc).strike(req, "flood", { detail: limitName });
       res.setHeader("Retry-After", String(hit.retryAfterSeconds));
       throw new HttpError(429, "rate_limited", "Too many requests. Try again in a moment.");
     }

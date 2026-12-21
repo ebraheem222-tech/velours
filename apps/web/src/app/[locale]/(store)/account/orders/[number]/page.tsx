@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { isLocale, pickText } from "@velours/shared";
 import { OrderView } from "@/components/order/OrderView";
 import { fmt } from "@/lib/fmt";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { apiFind, apiGet } from "@/lib/server-api";
 import type { CheckoutOptions, Me, PublicOrder } from "@/lib/types";
 
@@ -17,7 +17,7 @@ export default async function AccountOrderPage({ params }: Props) {
   if (!isLocale(locale)) notFound();
   const me = await apiGet<Me>("/api/v1/auth/me", { locale, session: true });
   if (!me.customer) redirect(`/${locale}/account/login?next=${encodeURIComponent(`/${locale}/account/orders/${number}`)}`);
-  const m = messages(locale);
+  const m = await getMessages(locale);
   const [order, options] = await Promise.all([
     apiFind<PublicOrder>(`/api/v1/account/orders/${encodeURIComponent(number)}`, { locale, session: true }),
     apiGet<CheckoutOptions>("/api/v1/checkout/options", { locale, revalidate: 60 }),

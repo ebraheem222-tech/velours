@@ -7,9 +7,10 @@ import { audit } from "../../lib/audit";
 import { badRequest, HttpError } from "../../lib/errors";
 import { ok, route } from "../../lib/http";
 import { clearSettingsCache, getSetting, saveSetting } from "../../lib/settings";
+import { ipMatches, isInternal, parseRule, plainIp } from "../../lib/shield";
 import { clearContentCache, discardDraft, getContent, publish, restoreRevision, saveDraft } from "../content/service";
 
-const CONTENT_KEYS = ["site", "theme", "home", "banners", ...PAGE_SLUGS.map((s) => `page:${s}`)];
+const CONTENT_KEYS = ["site", "theme", "home", "banners", "words", ...PAGE_SLUGS.map((s) => `page:${s}`)];
 
 /** Who may change each settings group. */
 const SETTING_PERMISSION: Record<SettingKey, Permission> = {
@@ -19,6 +20,7 @@ const SETTING_PERMISSION: Record<SettingKey, Permission> = {
   notifications: "settings.edit",
   hours: "delivery.edit",
   builder: "builder.edit",
+  security: "staff.manage",
 };
 
 export function contentRoutes(svc: Services) {
@@ -127,12 +129,26 @@ export function contentRoutes(svc: Services) {
     async ({ req, params, body }) => {
       const needed = SETTING_PERMISSION[params.key];
       if (!req.ctx.staff!.permissions.has(needed)) throw new HttpError(403, "forbidden");
-      // Money and tax settings change what customers pay: they need a fresh password confirmation.
-      if ((params.key === "store" || params.key === "tax") && (!req.ctx.staffElevatedUntil || req.ctx.staffElevatedUntil < svc.now())) {
+      // Money, tax and security settings need a fresh password confirmation.
+      if ((params.key === "store" || params.key === "tax" || params.key === "security") && (!req.ctx.staffElevatedUntil || req.ctx.staffElevatedUntil < svc.now())) {
         throw new HttpError(403, "confirm_password", "Confirm your password to continue");
       }
       const before = await getSetting(db, params.key);
       const value = SETTING_SCHEMAS[params.key].parse(body.value);
+      if (params.key === "security") {
+        // Requiring two-step sign-in of everybody, without it yourself, would shut you out too.
+        if ((value as { requireStaffTwoStep: boolean }).requireStaffTwoStep && !req.ctx.staff!.totpEnabled) {
+          throw badRequest("two_step_yourself_first", "Turn on two-step sign-in for yourself first (My account), then require it of everybody");
+        }
+        const list = (value as { adminAllowlist: string[] }).adminAllowlist;
+        const bad = list.find((rule) => !parseRule(rule));
+        if (bad) throw badRequest("bad_address", `"${bad}" is not an address or a range such as 1.2.3.0/24`);
+        // Nobody shuts themselves out: the address saving the list must be on it.
+        const ip = plainIp(req.ctx.ip);
+        if (list.length && !isInternal(ip) && !list.some((rule) => ipMatches(ip, rule))) {
+          throw badRequest("allowlist_excludes_you", `Your own address (${ip}) is not on the list: you would be shut out of the admin`);
+        }
+      }
       await saveSetting(db, params.key, value, req.ctx.staff!.id);
       clearSettingsCache();
       // Leaving (or re-entering) demo mode hides (or shows) the example reviews, so ratings change too.

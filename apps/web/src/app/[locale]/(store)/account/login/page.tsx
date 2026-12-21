@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { isLocale } from "@velours/shared";
 import { LoginForm } from "@/components/account/AuthForms";
 import { PageHead } from "@/components/catalog/PageHead";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { pageMeta } from "@/lib/seo";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -11,13 +11,13 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  return pageMeta(locale, "/account/login", messages(locale).account.signIn, undefined, { index: false });
+  return pageMeta(locale, "/account/login", (await getMessages(locale)).account.signIn, undefined, { index: false });
 }
 
 export default async function Page({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const m = messages(locale);
+  const m = await getMessages(locale);
   return (
     <>
       <PageHead locale={locale} title={m.account.signIn} />

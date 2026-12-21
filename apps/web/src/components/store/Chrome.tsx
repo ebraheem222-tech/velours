@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { CardLink as Link } from "./CardLink";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { useMe } from "@/lib/hooks";
@@ -14,7 +14,7 @@ export function UtilityBar({ text, link, demo }: { text: string; link: string; d
   const { m, href } = useStore();
   return (
     <div className="utility-bar">
-      <div className="wrap flex min-h-9 items-center justify-between gap-4 text-[0.8rem]">
+      <div className="wrap flex min-h-9 items-center justify-between gap-4 text-xs">
         <p className="min-w-0 truncate">
           {demo ? <span className="me-3 opacity-80">{m.common.demoStore}</span> : null}
           {text ? (
@@ -63,14 +63,14 @@ export function MobileMenu({ categories }: { categories: NavCategory[] }) {
           <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5">
             {categories.map((c) => (
               <li key={c.slug}>
-                <Link href={href(`/c/${c.slug}`)} className="text-[0.95rem]">
+                <Link href={href(`/c/${c.slug}`)} className="text-md">
                   {text(c.name)}
                 </Link>
               </li>
             ))}
           </ul>
         </div>
-        <ul className="grid gap-2 border-t border-line pt-6 text-[0.95rem]">
+        <ul className="grid gap-2 border-t border-line pt-6 text-md">
           <li>
             <Link href={href(me.data?.customer ? "/account" : "/account/login")}>{me.data?.customer ? m.account.title : m.account.signIn}</Link>
           </li>

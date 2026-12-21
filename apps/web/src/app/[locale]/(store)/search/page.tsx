@@ -5,7 +5,7 @@ import { Listing } from "@/components/catalog/Listing";
 import { PageHead } from "@/components/catalog/PageHead";
 import { fmt } from "@/lib/fmt";
 import { readListing } from "@/lib/listing";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { pageMeta } from "@/lib/seo";
 import { getTheme } from "@/lib/server-api";
 
@@ -14,13 +14,13 @@ type Props = { params: Promise<{ locale: string }>; searchParams: Promise<Record
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  return pageMeta(locale, "/search", messages(locale).search.title, undefined, { index: false });
+  return pageMeta(locale, "/search", (await getMessages(locale)).search.title, undefined, { index: false });
 }
 
 export default async function SearchPage({ params, searchParams }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const m = messages(locale);
+  const m = await getMessages(locale);
   const [theme, sp] = await Promise.all([getTheme(locale), searchParams]);
   const state = readListing(sp);
   return (

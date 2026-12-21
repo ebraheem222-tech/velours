@@ -4,7 +4,7 @@ import { LAYER_NAMES, pickText, type CakeAnatomy, type Locale } from "@velours/s
  * The cake's layers named from top to bottom, as on a cut slice. Colours are the recipe's art
  * direction colours. Used next to the cut-open cake in the hero and the signature section.
  */
-const MM: Record<Locale, string> = { en: "mm", ar: "مم", he: "מ״מ" };
+export const MM: Record<Locale, string> = { en: "mm", ar: "مم", he: "מ״מ" };
 
 export function legendItems(anatomy: CakeAnatomy, locale: Locale) {
   const items: { key: string; name: string; color: string; mm: number }[] = [];

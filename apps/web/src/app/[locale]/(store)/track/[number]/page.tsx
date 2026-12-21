@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { isLocale, pickText } from "@velours/shared";
 import { OrderView } from "@/components/order/OrderView";
 import { fmt } from "@/lib/fmt";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { apiFind, apiGet } from "@/lib/server-api";
 import type { CheckoutOptions, PublicOrder } from "@/lib/types";
 
@@ -17,7 +17,7 @@ export default async function TrackOrderPage({ params, searchParams }: Props) {
   const { locale, number } = await params;
   if (!isLocale(locale)) notFound();
   const { t } = await searchParams;
-  const m = messages(locale);
+  const m = await getMessages(locale);
   const [order, options] = await Promise.all([
     apiFind<PublicOrder>(`/api/v1/orders/${encodeURIComponent(number)}`, { locale, session: true, query: { t } }),
     apiGet<CheckoutOptions>("/api/v1/checkout/options", { locale, revalidate: 60 }),

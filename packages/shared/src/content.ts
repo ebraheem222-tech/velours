@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { localizedText, type LocalizedText } from "./locales";
+import type { LocalizedText } from "./locales";
+import { localizedText } from "./localized-schema";
 import { FONT_KEYS, THEME_KEYS } from "./themes";
-import { hexColor } from "./anatomy";
+import { hexColor } from "./anatomy-schema";
 
 /**
  * Content the merchant edits in the admin. Each document has a draft and a published copy; the
@@ -11,6 +12,9 @@ const lt = (max = 400) => localizedText(max).default({});
 const id = z.string().max(64);
 
 const base = { id: z.string().min(1).max(40), enabled: z.boolean().default(true) };
+
+/** How dark the veil over a video is, in percent: the words on it must stay legible. */
+const shade = z.number().int().min(0).max(80).default(35);
 
 export const homeSectionSchema = z.discriminatedUnion("type", [
   z.object({
@@ -23,6 +27,9 @@ export const homeSectionSchema = z.discriminatedUnion("type", [
     featuredProductId: id.optional().nullable(),
     posterMediaId: id.optional().nullable(),
     videoMediaId: id.optional().nullable(),
+    /** A video fills the whole opening scene behind the words, or takes the cake's place beside them. */
+    videoLayout: z.enum(["backdrop", "frame"]).default("backdrop"),
+    shade,
   }),
   z.object({ ...base, type: z.literal("collections"), title: lt(120), intro: lt(300), collectionIds: z.array(id).max(8).default([]) }),
   z.object({ ...base, type: z.literal("bestsellers"), title: lt(120), limit: z.number().int().min(2).max(12).default(6) }),
@@ -34,6 +41,13 @@ export const homeSectionSchema = z.discriminatedUnion("type", [
     title: lt(120),
     intro: lt(300),
     stages: z.array(z.object({ title: lt(80), text: lt(300) })).length(5),
+    /** The bakery's own film of a cake being made, in place of the 3D one. */
+    videoMediaId: id.optional().nullable(),
+    posterMediaId: id.optional().nullable(),
+    /** "scroll": the film moves as the visitor scrolls, forwards and back; "play": it plays by itself. */
+    videoMode: z.enum(["scroll", "play"]).default("scroll"),
+    /** Frames edited one by one, played by scrolling; when there are frames they come before the video. */
+    framesId: id.optional().nullable(),
   }),
   z.object({ ...base, type: z.literal("seasonal"), title: lt(120), body: lt(500), collectionId: id.optional().nullable() }),
   z.object({ ...base, type: z.literal("builder"), title: lt(120), body: lt(500) }),
@@ -49,9 +63,33 @@ export const homeSectionSchema = z.discriminatedUnion("type", [
     mediaIds: z.array(id).max(12).default([]),
   }),
   z.object({ ...base, type: z.literal("newsletter"), title: lt(120), body: lt(300) }),
+  z.object({
+    ...base,
+    type: z.literal("cinema"),
+    title: lt(120),
+    body: lt(400),
+    cta: lt(40),
+    href: z.string().max(300).default(""),
+    videoMediaId: id.optional().nullable(),
+    posterMediaId: id.optional().nullable(),
+    /** "play": plays by itself while on screen; "scroll": held on screen and moved by scrolling. */
+    mode: z.enum(["play", "scroll"]).default("play"),
+    /** "screen": the whole screen; "wide": a cinema strip (21:9). */
+    size: z.enum(["screen", "wide"]).default("screen"),
+    align: z.enum(["start", "center", "end"]).default("center"),
+    shade,
+    /** Visitors get a button to hear the video's sound (it always starts silent). */
+    sound: z.boolean().default(false),
+    /** Frames played by scrolling (the scene then holds still while they run), before any video. */
+    framesId: id.optional().nullable(),
+  }),
 ]);
 export type HomeSection = z.infer<typeof homeSectionSchema>;
 export type HomeSectionType = HomeSection["type"];
+
+/** Sections that can show the bakery's own video: the scenes edited together in the admin. */
+export const SCENE_TYPES = ["hero", "story", "cinema"] as const satisfies readonly HomeSectionType[];
+export type SceneType = (typeof SCENE_TYPES)[number];
 
 export const homeDocSchema = z.object({ sections: z.array(homeSectionSchema).max(20) });
 export type HomeDoc = z.infer<typeof homeDocSchema>;
@@ -172,11 +210,28 @@ export const pageDocSchema = z.object({
 });
 export type PageDoc = z.infer<typeof pageDocSchema>;
 
+/** A key of the storefront's interface text: "group.name", e.g. "common.addToBag". */
+export const WORD_KEY = /^[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z0-9_]+){1,3}$/;
+export const MAX_WORD_OVERRIDES = 2000;
+
+/**
+ * The merchant's own wording for the storefront's interface (buttons, labels, messages), per
+ * language. Anything not listed keeps the built-in text.
+ */
+export const wordsDocSchema = z.object({
+  overrides: z
+    .record(z.string().max(120).regex(WORD_KEY), localizedText(1200))
+    .refine((o) => Object.keys(o).length <= MAX_WORD_OVERRIDES, { message: `At most ${MAX_WORD_OVERRIDES} changed texts` })
+    .default({}),
+});
+export type WordsDoc = z.infer<typeof wordsDocSchema>;
+
 export const CONTENT_SCHEMAS = {
   site: siteDocSchema,
   theme: themeDocSchema,
   home: homeDocSchema,
   banners: bannersDocSchema,
+  words: wordsDocSchema,
 } as const;
 
 export function contentSchemaFor(key: string) {
@@ -200,4 +255,5 @@ export const HOME_SECTION_NAMES: Record<HomeSectionType, LocalizedText> = {
   reviews: { en: "Customer reviews", ar: "آراء الزبائن", he: "ביקורות לקוחות" },
   gallery: { en: "Gallery", ar: "معرض الصور", he: "גלריה" },
   newsletter: { en: "Newsletter", ar: "النشرة البريدية", he: "ניוזלטר" },
+  cinema: { en: "Cinematic scene (video)", ar: "مشهد سينمائي (فيديو)", he: "סצנה קולנועית (וידאו)" },
 };

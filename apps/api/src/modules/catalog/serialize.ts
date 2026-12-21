@@ -12,12 +12,15 @@ export interface MediaDto {
   blur: string | null;
   transparent: boolean;
   sources: { type: string; srcSet: string }[];
+  /** Videos only: the file's type, for the browser to pick what it can play. */
+  mime?: string;
 }
 
 interface MediaRow {
   id: string;
   kind: string;
   storageKey: string;
+  mime?: string;
   width: number | null;
   height: number | null;
   alt: unknown;
@@ -49,6 +52,7 @@ export function mediaDto(storage: Storage, m: MediaRow | null | undefined): Medi
     blur: m.blurDataUrl,
     transparent: m.transparent,
     sources,
+    ...(m.kind === "VIDEO" && m.mime ? { mime: m.mime } : {}),
   };
 }
 

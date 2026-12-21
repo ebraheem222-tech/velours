@@ -21,6 +21,16 @@
   width: 100%;
   height: 100%;
 }
+/* Pages that sell one thing with one picture give it room. */
+@media (min-width: 721px) {
+  .page-head-tall {
+    align-items: center;
+  }
+  .page-head-tall .page-head-picture {
+    aspect-ratio: 1;
+    max-height: 30rem;
+  }
+}
 @media (max-width: 720px) {
   .page-head.has-picture {
     grid-template-columns: minmax(0, 1fr) 9rem;
@@ -45,25 +55,29 @@
   color: var(--c-ink);
 }
 
-/* Categories as a row of words; the current one is underlined. */
+/* Categories as a row of small pictures (or words, when a bakery has none); the current one is ringed. */
 .category-strip {
-  margin-bottom: clamp(1.75rem, 3vw, 2.5rem);
+  margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
 }
 .category-strip ul {
   display: flex;
   gap: 1.6rem;
   overflow-x: auto;
+  scroll-snap-type: x proximity;
   border-bottom: 1px solid var(--c-line);
   mask-image: linear-gradient(to var(--end, right), #000 calc(100% - 3rem), transparent);
 }
 [dir="rtl"] .category-strip ul {
   --end: left;
 }
+.category-strip li {
+  scroll-snap-align: start;
+}
 .category-strip a {
   display: block;
   padding-block: 0.7rem;
   white-space: nowrap;
-  font-size: 0.95rem;
+  font-size: max(var(--fs-min), calc(0.95rem * var(--fit-text)));
   color: var(--c-ink-muted);
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -74,6 +88,73 @@
 .category-strip a[aria-current="page"] {
   color: var(--c-ink);
   border-bottom-color: var(--c-accent);
+}
+.category-strip[data-pictures] ul {
+  gap: clamp(0.6rem, 1.4vw, 1.25rem);
+  border-bottom: 0;
+  /* The rings and the lifted pictures stay inside the row's own box. */
+  padding: 0.75rem 0.5rem 0.5rem;
+  margin-inline: -0.5rem;
+}
+.category-strip[data-pictures] a {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  width: clamp(5.2rem, 8vw, 6.9rem);
+  padding: 0;
+  border: 0;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.35;
+}
+.category-round {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, var(--stage-hi, var(--c-surface)), var(--stage-mid, var(--c-surface-alt)) 85%);
+  transition: box-shadow 0.3s;
+}
+.category-round :is(picture, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.category-round > picture {
+  transform: scale(1.02);
+  transform-origin: 50% 85%;
+  transition: transform 0.5s cubic-bezier(0.34, 1.6, 0.5, 1);
+}
+.category-strip a:hover .category-round > picture {
+  transform: translateY(-6%) scale(1.14);
+}
+.category-strip a[aria-current="page"] .category-round {
+  box-shadow:
+    0 0 0 3px var(--c-ground),
+    0 0 0 5px var(--c-accent);
+}
+[data-mode="dark"] .category-strip a[aria-current="page"] .category-round {
+  box-shadow:
+    0 0 0 3px var(--c-ground),
+    0 0 0 5px var(--c-highlight);
+}
+/* "All products": three of them together. */
+.category-all > picture {
+  position: absolute;
+  width: 56%;
+  height: 56%;
+  top: 12%;
+  left: 22%;
+}
+.category-all > picture:nth-child(2) {
+  top: 38%;
+  left: 2%;
+}
+.category-all > picture:nth-child(3) {
+  top: 40%;
+  left: 43%;
 }
 
 /* ——— Listing ——— */
@@ -161,6 +242,9 @@
   overflow: hidden;
 }
 .gallery-zoom {
+  /* In front of the glaze behind it. */
+  position: relative;
+  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
@@ -263,8 +347,38 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+/* The cut cake on the product page, its layers named beside it on large screens. */
+.product-cut {
+  position: relative;
+  aspect-ratio: 1;
+}
+.product-cut :is(picture, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.product-cut .callouts {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .product-inside-grid:has(.is-named) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .product-cut.is-named {
+    width: min(100%, 34rem);
+    margin-block: -4% -2%;
+    margin-inline: auto;
+    translate: calc(-12% * var(--dir, 1)) 0;
+  }
+  .product-cut.is-named .callouts {
+    display: block;
+  }
+  .product-legend.has-callouts {
+    display: none;
+  }
+}
 .product-legend .legend-item {
-  font-size: 1.05rem;
+  font-size: max(var(--fs-min), calc(1.05rem * var(--fit-text)));
   padding-block: 0.5rem;
   border-bottom: 1px solid var(--c-line);
 }
@@ -566,14 +680,14 @@
   padding-block: 1.1rem;
   cursor: pointer;
   list-style: none;
-  font-size: 1.08rem;
+  font-size: max(var(--fs-min), calc(1.08rem * var(--fit-text)));
 }
 .faq-item summary::-webkit-details-marker {
   display: none;
 }
 .faq-item summary::after {
   content: "+";
-  font-size: 1.3rem;
+  font-size: max(var(--fs-min), calc(1.3rem * var(--fit-text)));
   line-height: 1;
   color: var(--c-ink-muted);
   transition: transform 0.25s var(--ease);
@@ -602,7 +716,7 @@
   height: 2.25rem;
   border: 1px solid var(--c-line);
   border-radius: 999px;
-  font-size: 0.9rem;
+  font-size: max(var(--fs-min), calc(0.9rem * var(--fit-text)));
 }
 .section-tight {
   padding-block: clamp(2.5rem, 5vw, 4rem);
@@ -620,4 +734,30 @@
 }
 .inquiry {
   scroll-margin-top: 6rem;
+}
+
+/* The visitor's message, carved into the cake in its picture while it is typed (CakeWriting.tsx). */
+.gallery-zoom {
+  container-type: size;
+}
+.cake-writing-box {
+  position: absolute;
+  inset: 0;
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  margin: auto;
+  pointer-events: none;
+}
+.cake-writing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  /* Latin letters in handwriting, Arabic in ruqʿa; each script takes the first face that has it. */
+  font-family: var(--f-piping), var(--f-aref-ruqaa), var(--ff-display);
+  font-weight: 700;
+}
+.cake-writing[data-layer="groove"] {
+  mix-blend-mode: multiply;
 }

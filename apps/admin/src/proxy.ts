@@ -9,6 +9,16 @@ function mediaHost(): string {
   }
 }
 
+/**
+ * Whether visitors reach this site over https. Only then may the browser be told to fetch everything
+ * over https: on a plain http address (a phone on the same network, trying the built store) that
+ * would hide every picture and style.
+ */
+function overHttps(req: NextRequest): boolean {
+  if (process.env.PUBLIC_WEB_URL?.startsWith("https:")) return true;
+  return (req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol).startsWith("https");
+}
+
 /** A fresh nonce per request: only Next's own scripts may run. The admin is never framed. */
 export function proxy(req: NextRequest) {
   const dev = process.env.NODE_ENV === "development";
@@ -25,7 +35,7 @@ export function proxy(req: NextRequest) {
     "base-uri 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    ...(dev ? [] : ["upgrade-insecure-requests"]),
+    ...(overHttps(req) ? ["upgrade-insecure-requests"] : []),
   ].join("; ");
   const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);

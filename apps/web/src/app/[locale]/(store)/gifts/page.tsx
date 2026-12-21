@@ -5,7 +5,7 @@ import { Listing } from "@/components/catalog/Listing";
 import { PageHead } from "@/components/catalog/PageHead";
 import { PageBlocks } from "@/components/content/PageBlocks";
 import { readListing } from "@/lib/listing";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { pageMeta } from "@/lib/seo";
 import { getBootstrap, getPage, getTheme } from "@/lib/server-api";
 
@@ -15,13 +15,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   const doc = await getPage("gifts", locale);
-  return pageMeta(locale, "/gifts", pickText(doc?.seo.title, locale) || pickText(doc?.title, locale) || messages(locale).nav.gifts, pickText(doc?.intro, locale));
+  return pageMeta(locale, "/gifts", pickText(doc?.seo.title, locale) || pickText(doc?.title, locale) || (await getMessages(locale)).nav.gifts, pickText(doc?.intro, locale));
 }
 
 export default async function GiftsPage({ params, searchParams }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const m = messages(locale);
+  const m = await getMessages(locale);
   const [doc, boot, theme, sp] = await Promise.all([getPage("gifts", locale), getBootstrap(locale), getTheme(locale), searchParams]);
   const cat = boot.categories.find((c) => c.slug === "gift-boxes");
   return (

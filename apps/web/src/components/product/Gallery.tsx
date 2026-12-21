@@ -1,15 +1,21 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { StageLook } from "@/three/Stage";
 import { productSpec } from "@/three/spec";
+import { fmt } from "@/lib/fmt";
 import { useStore } from "@/lib/store-context";
+import { useInscription } from "@/lib/inscription";
+import { writingSpot } from "@/lib/slice";
+import { useLook } from "@/lib/theme-mode";
 import type { Media, ProductDetail } from "@/lib/types";
 import { CakeIllustration } from "../CakeIllustration";
 import { IconRotate } from "../Icons";
+import { Pour } from "../motion/Scenery";
 import { Picture } from "../Picture";
 import { Sheet } from "../store/Sheet";
+import { CakeWriting } from "./CakeWriting";
 
 const Stage = dynamic(() => import("@/three/Stage"), { ssr: false, loading: () => <div className="grid h-full place-items-center"><span className="spinner" /></div> });
 
@@ -27,7 +33,7 @@ function hasWebGL(): boolean {
  * The product's pictures: the whole cake, the cake cut open, any extra photos and videos, and for
  * cakes a 3D model that can be turned. The 3D view is only loaded when someone asks for it.
  */
-export function Gallery({ product, look }: { product: ProductDetail; look: StageLook }) {
+export function Gallery({ product, look, otherLook, colours }: { product: ProductDetail; look: StageLook; otherLook?: StageLook | null; colours?: CSSProperties }) {
   const { m, text, locale } = useStore();
   const name = text(product.name);
   const views = useMemo<View[]>(() => {
@@ -43,9 +49,19 @@ export function Gallery({ product, look }: { product: ProductDetail; look: Stage
   }, [product, m, text, name]);
   const [current, setCurrent] = useState(views[0]?.key ?? "3d");
   const [noGl, setNoGl] = useState(false);
+  const lit = useLook(look, otherLook);
   const [zoom, setZoom] = useState<Media | null>(null);
-  const spec = useMemo(() => productSpec(product), [product]);
+  const writing = useInscription(product.id);
+  const spot = useMemo(() => writingSpot(product), [product]);
+  const spec = useMemo(() => ({ ...productSpec(product), inscription: writing }), [product, writing]);
   const view = views.find((v) => v.key === current) ?? views[0];
+  // Somebody who starts writing a message sees the whole cake, where it goes.
+  const writes = writing.length > 0;
+  useEffect(() => {
+    if (!writes || !spot || !product.image) return;
+    setCurrent((now) => (now === "3d" ? now : product.image!.id));
+  }, [writes, spot, product.image]);
+  const onCake = Boolean(spot && writing && view?.media && view.media.id === product.image?.id);
 
   const choose = (v: View) => {
     if (v.kind === "3d" && !hasWebGL()) {
@@ -57,12 +73,13 @@ export function Gallery({ product, look }: { product: ProductDetail; look: Stage
 
   return (
     <div className="gallery">
-      <div className="gallery-stage" data-kind={view?.kind}>
+      <div className="gallery-stage" data-kind={view?.kind} style={colours}>
+        <Pour wide />
         {!view ? (
           product.anatomy ? <CakeIllustration anatomy={product.anatomy} title={name} className="h-full w-full" /> : null
         ) : view.kind === "3d" ? (
           <>
-            <Stage spec={spec} look={look} label={name} interactive cut className="h-full w-full" quality="auto" />
+            <Stage spec={spec} look={lit} label={name} interactive cut scene="product" className="h-full w-full" quality="auto" />
             <p className="gallery-hint small">
               <IconRotate size={16} /> {m.product.rotate}
             </p>
@@ -70,8 +87,13 @@ export function Gallery({ product, look }: { product: ProductDetail; look: Stage
         ) : view.kind === "video" && view.media ? (
           <video className="h-full w-full object-cover" src={view.media.url} controls playsInline muted preload="metadata" aria-label={view.label} />
         ) : view.media ? (
-          <button type="button" className="gallery-zoom" onClick={() => setZoom(view.media!)} aria-label={`${m.product.zoom}: ${view.label}`}>
+          <button type="button" className="gallery-zoom" data-morph-target="" onClick={() => setZoom(view.media!)} aria-label={`${m.product.zoom}: ${view.label}`}>
             <Picture media={view.media} locale={locale} alt={`${name}, ${view.label}`} priority={view === views[0]} sizes="(min-width: 1024px) 55vw, 100vw" fit="contain" />
+            {onCake ? (
+              <span className="cake-writing-box">
+                <CakeWriting text={writing} spot={spot!} />
+              </span>
+            ) : null}
           </button>
         ) : null}
       </div>
@@ -90,6 +112,11 @@ export function Gallery({ product, look }: { product: ProductDetail; look: Stage
       {noGl ? (
         <p className="small muted mt-3" role="status">
           {m.builder.noWebgl}
+        </p>
+      ) : null}
+      {writing && !onCake && view?.kind !== "3d" ? (
+        <p className="small mt-3" role="status">
+          {fmt(m.cart.inscription, { text: writing })}
         </p>
       ) : null}
       <p className="small muted mt-3">{m.product.previewNote}</p>

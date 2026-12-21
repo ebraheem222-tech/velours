@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HOME_SECTION_NAMES, type HomeDoc, type HomeSection, type HomeSectionType, type LocalizedText } from "@velours/shared";
 import { MediaIdField, MediaIdsField } from "@/components/Media";
 import { Check, LocalizedField, NumberField, SelectField, Tag, TextField, useConfirm } from "@/components/ui";
 import { contentT } from "@/i18n/content";
+import { scenesT } from "@/i18n/scenes";
 import { api } from "@/lib/api";
 import { fmt, useT, useText } from "@/lib/locale";
 import { ItemTools, moveItem, newId, Panel } from "./parts";
@@ -22,7 +24,7 @@ function blankSection(type: HomeSectionType): HomeSection {
   const base = { id: newId(type), enabled: true };
   switch (type) {
     case "hero":
-      return { ...base, type, headline: {}, sub: {}, ctaShop: {}, ctaCustom: {}, featuredProductId: null, posterMediaId: null, videoMediaId: null };
+      return { ...base, type, headline: {}, sub: {}, ctaShop: {}, ctaCustom: {}, featuredProductId: null, posterMediaId: null, videoMediaId: null, videoLayout: "backdrop", shade: 35 };
     case "collections":
       return { ...base, type, title: {}, intro: {}, collectionIds: [] };
     case "bestsellers":
@@ -32,7 +34,7 @@ function blankSection(type: HomeSectionType): HomeSection {
     case "signature":
       return { ...base, type, title: {}, body: {}, productId: null };
     case "story":
-      return { ...base, type, title: {}, intro: {}, stages: Array.from({ length: 5 }, () => ({ title: {}, text: {} })) };
+      return { ...base, type, title: {}, intro: {}, stages: Array.from({ length: 5 }, () => ({ title: {}, text: {} })), videoMediaId: null, posterMediaId: null, videoMode: "scroll", framesId: null };
     case "seasonal":
       return { ...base, type, title: {}, body: {}, collectionId: null };
     case "builder":
@@ -49,7 +51,24 @@ function blankSection(type: HomeSectionType): HomeSection {
       return { ...base, type, title: {}, handle: "", mediaIds: [] };
     case "newsletter":
       return { ...base, type, title: {}, body: {} };
+    case "cinema":
+      return { ...base, type, title: {}, body: {}, cta: {}, href: "", videoMediaId: null, posterMediaId: null, mode: "play", size: "screen", align: "start", shade: 35, sound: false, framesId: null };
   }
+}
+
+/** Videos are chosen on the cinematic scenes page, where they can be seen and uploaded. */
+function VideoLink({ id, has }: { id: string; has: boolean }) {
+  const s = useT(scenesT);
+  return (
+    <p className="notice notice-info m-0 flex flex-wrap items-center justify-between gap-2">
+      <span>
+        {s.video}: {has ? "✓" : s.noVideo}
+      </span>
+      <Link className="btn btn-small" href={`/scenes#scene-${id}`}>
+        {s.title}
+      </Link>
+    </p>
+  );
 }
 
 export function HomeEditor({ doc, set }: { doc: HomeDoc; set: (d: HomeDoc) => void }) {
@@ -159,10 +178,8 @@ function SectionFields({ section: s, onChange }: { section: HomeSection; onChang
             <LocalizedField label={t.ctaCustom} value={s.ctaCustom} onChange={(v) => put({ ctaCustom: v })} maxLength={40} />
           </div>
           {pick(t.featuredProduct, lists.products, s.featuredProductId, "featuredProductId")}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <MediaIdField label={t.poster} value={s.posterMediaId} onChange={(v) => put({ posterMediaId: v })} />
-            <MediaIdField label={t.video} kind="VIDEO" value={s.videoMediaId} onChange={(v) => put({ videoMediaId: v })} hint={t.videoHint} />
-          </div>
+          <MediaIdField label={t.poster} value={s.posterMediaId} onChange={(v) => put({ posterMediaId: v })} />
+          <VideoLink id={s.id} has={Boolean(s.videoMediaId)} />
         </>
       );
     case "collections":
@@ -212,6 +229,7 @@ function SectionFields({ section: s, onChange }: { section: HomeSection; onChang
         <>
           {title}
           <LocalizedField label={t.sectionIntro} value={s.intro} onChange={(v) => put({ intro: v })} multiline rows={2} maxLength={300} />
+          <VideoLink id={s.id} has={Boolean(s.videoMediaId || s.framesId)} />
           <fieldset className="m-0 grid gap-4 border-0 p-0">
             <legend className="field-label mb-1">{t.stages}</legend>
             {s.stages.map((st, i) => (
@@ -258,6 +276,14 @@ function SectionFields({ section: s, onChange }: { section: HomeSection; onChang
           {title}
           <TextField label={t.handle} dir="ltr" value={s.handle} maxLength={60} onChange={(v) => put({ handle: v })} />
           <MediaIdsField label={t.pictures} value={s.mediaIds} onChange={(v) => put({ mediaIds: v })} max={12} />
+        </>
+      );
+    case "cinema":
+      return (
+        <>
+          {title}
+          <LocalizedField label={t.body} value={s.body} onChange={(v) => put({ body: v })} multiline rows={2} maxLength={400} />
+          <VideoLink id={s.id} has={Boolean(s.videoMediaId || s.framesId)} />
         </>
       );
   }

@@ -29,7 +29,7 @@ export function testClock(start = new Date()) {
 }
 
 /** The API on a random port, against the test database prepared in global-setup.ts. */
-export async function startApi(opts: { now?: () => Date; limiter?: RateLimiter } = {}) {
+export async function startApi(opts: { now?: () => Date; limiter?: RateLimiter; env?: Record<string, string> } = {}) {
   const env = loadEnv({
     ...process.env,
     NODE_ENV: "test",
@@ -43,6 +43,7 @@ export async function startApi(opts: { now?: () => Date; limiter?: RateLimiter }
     RUN_WORKER: "false",
     PUBLIC_WEB_URL: WEB,
     API_PUBLIC_URL: "http://localhost:4050",
+    ...opts.env,
   });
   const svc = await createServices(env, { limiter: opts.limiter ?? openLimiter, ...(opts.now ? { now: opts.now } : {}) });
   registerJobs(svc);
@@ -56,6 +57,12 @@ export async function startApi(opts: { now?: () => Date; limiter?: RateLimiter }
     base,
     /** A browser-like visitor with its own cookies. */
     visitor: () => new Client(base),
+    /** A visitor from an address on the internet (the API must trust one proxy: TRUST_PROXY=1). */
+    from: (ip: string) => {
+      const c = new Client(base);
+      c.headers["X-Forwarded-For"] = ip;
+      return c;
+    },
     async close() {
       await new Promise((r) => server.close(r));
       await svc.close();

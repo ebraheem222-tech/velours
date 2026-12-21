@@ -5,9 +5,13 @@ import * as THREE from "three";
 import { domeRadius, domeShellGeometry, sectionGeometry } from "./geometry";
 import { coatingMaterial, layerMaterial } from "./materials";
 import type { SpecTier } from "./spec";
+import { Piece } from "./toppings";
+
+/** Height of the dome's surface at distance r from its middle. */
+const domeHeight = (R: number, H: number, r: number) => H * Math.sqrt(Math.max(0, 1 - (r / R) ** 2));
 
 /** A dome entremet: a glazed half-sphere, optionally cut to show its layers following the curve. */
-export function DomeCake({ tier, cut }: { tier: SpecTier; cut: boolean }) {
+export function DomeCake({ tier, cut, seed = 1 }: { tier: SpecTier; cut: boolean; seed?: number }) {
   const R = tier.radius;
   const layers = tier.layers;
   const H = Math.max(layers.reduce((s, l) => s + l.h, 0) * 1.25, R * 0.78);
@@ -37,6 +41,11 @@ export function DomeCake({ tier, cut }: { tier: SpecTier; cut: boolean }) {
   const c = tier.coating;
   return (
     <group>
+      {/* Its crown: a flake of gold leaf and a few chocolate pearls. */}
+      <Piece model="goldleaf" position={[-R * 0.12, H * 0.985, -R * 0.1]} size={R * 0.2} seed={seed} rotation={[-0.15, seed, 0.1]} />
+      {[0, 1, 2].map((i) => (
+        <Piece key={i} model="crisp" position={[-R * (0.3 + 0.1 * (i % 2)), domeHeight(R, H, R * (0.36 + 0.07 * i)) - 0.005, -R * (0.02 + i * 0.12)]} size={R * (0.06 - i * 0.012)} color="#D9A441" seed={seed + i} />
+      ))}
       <mesh geometry={parts.shell} material={coatingMaterial(c?.kind ?? "glaze", c?.color ?? "#1A0C07")} castShadow receiveShadow>
         {null}
       </mesh>

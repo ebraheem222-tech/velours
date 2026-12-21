@@ -3,6 +3,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 export const root = fileURLToPath(new URL("..", import.meta.url));
@@ -30,6 +31,15 @@ export function portInUse(port, host = "127.0.0.1") {
       resolve(false);
     });
   });
+}
+
+/** The addresses of this computer on the home or office network, for trying the store on a phone. */
+export function networkAddresses() {
+  return Object.entries(os.networkInterfaces())
+    .filter(([name]) => !/vEthernet|VMware|VirtualBox|WSL|Docker|Loopback|Hyper-V/i.test(name))
+    .flatMap(([, list]) => list ?? [])
+    .filter((a) => a.family === "IPv4" && !a.internal && !a.address.startsWith("169.254."))
+    .map((a) => a.address);
 }
 
 const colours = { api: 36, web: 35, admin: 33, db: 32, run: 37 };

@@ -4,7 +4,7 @@ import { isLocale, pickText } from "@velours/shared";
 import { PageHead } from "@/components/catalog/PageHead";
 import { ContactForm } from "@/components/content/Forms";
 import { PageBlocks } from "@/components/content/PageBlocks";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { pageMeta } from "@/lib/seo";
 import { getBootstrap, getPage } from "@/lib/server-api";
 
@@ -14,13 +14,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   const doc = await getPage("contact", locale);
-  return pageMeta(locale, "/contact", pickText(doc?.title, locale) || messages(locale).nav.contact, pickText(doc?.intro, locale));
+  return pageMeta(locale, "/contact", pickText(doc?.title, locale) || (await getMessages(locale)).nav.contact, pickText(doc?.intro, locale));
 }
 
 export default async function ContactPage({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const m = messages(locale);
+  const m = await getMessages(locale);
   const [doc, boot] = await Promise.all([getPage("contact", locale), getBootstrap(locale)]);
   const c = boot.site.contact;
   const hasContact = Boolean(pickText(c.address, locale) || c.phone || c.email || c.whatsapp || c.mapUrl);

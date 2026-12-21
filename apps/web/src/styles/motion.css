@@ -1,0 +1,521 @@
+/*
+ * Movement shared by every theme: what a product card does when it is active, scroll reveals, and
+ * moving between pages. Only transforms and opacity move, so it stays smooth on phones. Nothing
+ * here is needed to read or buy: names and prices never move, and visitors who ask their device
+ * for less motion get a still page.
+ */
+
+/* ——— When is a card active? ———
+   The pointer rests on it, the keyboard reaches it, or (touch screens) it is the card in the middle
+   of the screen; Stagecraft picks that one. Always one card at a time.
+
+   The order of events is the same for all: after a short wait, so that a pointer only passing by
+   sets nothing off, the glaze pours; then the cake is cut and the slice moves out. Leaving plays it
+   back at once and quickly, so the last card is closed before the next one opens. */
+.card {
+  --on: 0;
+  --lx: 0;
+  --ly: 0;
+  --wait: 0s;
+  --pace: 0.32s;
+  /* The slice: when it starts to move, how long it takes, and when the two pictures change places. */
+  --cut-wait: 0s;
+  --cut-pace: 0.3s;
+  --swap: 0.3s;
+}
+@media (hover: hover) {
+  .card:hover {
+    --on: 1;
+    --wait: 0.14s;
+    --pace: 0.85s;
+    --cut-wait: 0.42s;
+    --cut-pace: 0.75s;
+    --swap: 0.42s;
+  }
+}
+.card:has(a:focus-visible),
+.card[data-on="true"] {
+  --on: 1;
+  --wait: 0s;
+  --pace: 0.85s;
+  --cut-wait: 0.3s;
+  --cut-pace: 0.75s;
+  --swap: 0.3s;
+}
+
+/* ——— The picture ——— */
+.art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transform: scale(calc(1 + var(--on) * 0.03));
+  transition: transform var(--pace) cubic-bezier(0.22, 1, 0.36, 1) var(--wait);
+}
+.art > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* The second picture waits until the page itself has loaded (Stagecraft then sets data-warm), so it
+   never delays what the visitor came to see. Without scripts the first picture simply stays. */
+html:not([data-warm]) .art-inside {
+  display: none;
+}
+/* Cutting the cake. The cut-open picture lies under the whole one, in exactly the same place. When
+   the card is active the whole picture is cut down to one wedge, which slides out towards the viewer
+   as the slice and is taken away, so the layers inside are seen in full. The
+   wedge is worked out for the picture's own square, so the frame must be that square. */
+.art-cut {
+  inset: auto;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1;
+  translate: 0 -50%;
+}
+.art-cut {
+  /* Out, a moment to look at it, and away. */
+  --serve:
+    clip-path 0s linear var(--swap), transform calc(var(--cut-pace) * 1.25) cubic-bezier(0.3, 0.75, 0.3, 1) var(--cut-wait),
+    opacity 0.4s ease-in calc(var(--cut-wait) + var(--cut-pace) * 1.05);
+}
+.art-cut .art-inside {
+  opacity: 0;
+  transition: opacity 0s linear var(--swap);
+}
+.art-cut .art-whole {
+  /* The full square, with as many corners as the wedge so one can become the other. */
+  clip-path: polygon(0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 100% 0, 100% 100%, 0 100%);
+  transition:
+    clip-path 0s linear var(--swap),
+    transform var(--cut-pace) cubic-bezier(0.25, 0.9, 0.3, 1) var(--cut-wait),
+    opacity 0.12s linear;
+}
+@media (hover: hover) {
+  html[data-warm] .card:hover .art-cut .art-inside {
+    opacity: 1;
+  }
+  html[data-warm] .card:hover .art-cut .art-whole {
+    clip-path: var(--slice);
+    transform: translate(var(--slice-x), var(--slice-y));
+    opacity: 0;
+    transition: var(--serve);
+  }
+}
+html[data-warm] .card:is(:has(a:focus-visible), [data-on="true"]) .art-cut .art-inside {
+  opacity: 1;
+}
+html[data-warm] .card:is(:has(a:focus-visible), [data-on="true"]) .art-cut .art-whole {
+  clip-path: var(--slice);
+  transform: translate(var(--slice-x), var(--slice-y));
+  opacity: 0;
+  transition: var(--serve);
+}
+/* Other pairs of pictures turn from one to the other. */
+.art-turn .art-whole,
+.art-turn .art-inside {
+  transition: opacity 0.4s var(--ease) var(--wait);
+}
+html[data-warm] .art-turn .art-whole {
+  opacity: calc(1 - var(--on));
+}
+.art-turn .art-inside {
+  opacity: var(--on);
+}
+
+/* ——— Leaning towards the pointer ——— */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .card-editorial .media,
+  .card-minimal .media,
+  .card-magazine .media,
+  .card-ingredient .media,
+  .card-interactive .media,
+  .card-fullbleed .media,
+  .card-cinematic .card-spot,
+  .card-gift .card-box {
+    transform: perspective(60rem) rotateX(calc(var(--ly) * -2.5deg)) rotateY(calc(var(--lx) * 3deg));
+  }
+}
+
+/* ——— Glaze pouring down a surface ———
+   One drawn sheet of glaze, in grey, laid over the flavour's own colour in "hard light": middle
+   grey leaves the colour alone, its highlights and shadows stay. The same file cuts the shape out. */
+.pour {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pour[data-mirrored] {
+  transform: scaleX(-1);
+}
+.pour-back,
+.pour-front {
+  position: absolute;
+  inset: 0;
+  /* At rest there is none. Active, it grows from the edge it runs from, its fingers lengthening. */
+  transform-origin: 50% 0;
+  background:
+    url("./theatre/glaze-pour.webp") 0 0 / 100% 100% no-repeat,
+    linear-gradient(var(--tint), var(--tint));
+  background-blend-mode: hard-light;
+  mask: url("./theatre/glaze-pour.webp") 0 0 / 100% 100% no-repeat;
+}
+.pour-back {
+  --tint: var(--fl-deep, var(--c-accent));
+  transform: scale(-1, calc(var(--on, 0) * 1.16));
+  transition: transform var(--pace, 0.8s) cubic-bezier(0.32, 0.94, 0.4, 1) var(--wait, 0s);
+}
+.pour-front {
+  --tint: var(--fl-base, var(--c-highlight));
+  transform: scaleY(var(--on, 0));
+  transition: transform calc(var(--pace, 0.8s) * 1.15) cubic-bezier(0.32, 0.94, 0.4, 1) var(--wait, 0s);
+}
+
+/* Along something wide, a finer sheet: the one that also runs over the edges of the page's sections. */
+.pour-wide {
+  inset: 0 0 auto;
+  height: clamp(7rem, 12vw, 11.5rem);
+}
+.pour-wide :is(.pour-back, .pour-front) {
+  background-image: url("./theatre/glaze-edge.webp"), linear-gradient(var(--tint), var(--tint));
+  background-size:
+    auto 100%,
+    auto;
+  background-repeat: repeat-x, repeat;
+  background-position: 30% 0;
+  mask: url("./theatre/glaze-edge.webp") 30% 0 / auto 100%;
+}
+/* ——— The number on the bag jumps when something is added ——— */
+@media (prefers-reduced-motion: no-preference) {
+  .badge-pop {
+    animation: vl-pop 0.55s cubic-bezier(0.34, 1.7, 0.5, 1);
+  }
+}
+@keyframes vl-pop {
+  from {
+    transform: scale(0.2);
+  }
+  40% {
+    transform: scale(1.35);
+  }
+}
+
+/* ——— Light and dark switch ——— */
+.theme-switch svg {
+  overflow: visible;
+}
+.ts-disc,
+.ts-bite,
+.ts-rays {
+  transform-box: view-box;
+  transform-origin: 12px 12px;
+  transition:
+    transform 0.6s cubic-bezier(0.34, 1.4, 0.5, 1),
+    opacity 0.3s;
+}
+.ts-bite {
+  transform: translate(9px, -9px);
+}
+[data-mode="dark"] .ts-disc {
+  transform: scale(1.75);
+}
+[data-mode="dark"] .ts-bite {
+  transform: none;
+}
+[data-mode="dark"] .ts-rays {
+  transform: rotate(70deg) scale(0.4);
+  opacity: 0;
+}
+
+/* ——— Scrolling: things arrive as they enter the screen ———
+   Driven by the scroll position itself, without a script. Browsers that do not know
+   animation-timeline simply show everything in place. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .section-head-text,
+    .signature-copy,
+    .builder-copy,
+    .weddings-copy,
+    .atelier-grid > *,
+    .newsletter-grid > *,
+    .review {
+      animation: vl-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 85%;
+    }
+    .card-feature {
+      animation: vl-tip linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+    .product-grid > :is(.card, li) {
+      animation: vl-tip linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--st, 0) * 5%) entry calc(52% + var(--st, 0) * 9%);
+    }
+    .product-grid > :is(.card, li):nth-child(2n) {
+      --st: 1;
+    }
+    @media (min-width: 900px) {
+      .product-grid > :is(.card, li):nth-child(3n + 1) {
+        --st: 0;
+      }
+      .product-grid > :is(.card, li):nth-child(3n + 2) {
+        --st: 1;
+      }
+      .product-grid > :is(.card, li):nth-child(3n) {
+        --st: 2;
+      }
+    }
+    @media (min-width: 1280px) {
+      .grid-4 > :is(.card, li):nth-child(4n + 1) {
+        --st: 0;
+      }
+      .grid-4 > :is(.card, li):nth-child(4n + 2) {
+        --st: 1;
+      }
+      .grid-4 > :is(.card, li):nth-child(4n + 3) {
+        --st: 2;
+      }
+      .grid-4 > :is(.card, li):nth-child(4n) {
+        --st: 3;
+      }
+    }
+    /* A sideways rail has its own scroll, so its cards follow the rail's place on the page. */
+    .rail {
+      view-timeline: --rail block;
+    }
+    .rail > .card {
+      animation: vl-slide linear both;
+      animation-timeline: --rail;
+      animation-range: entry 0% entry 90%;
+    }
+    /* Large pictures settle as they come into view. */
+    .signature-visual picture,
+    .builder-visual picture,
+    .weddings-visual picture {
+      animation: vl-settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+    .drip-edge {
+      transform-origin: 50% 0;
+      animation: vl-drip linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 40%;
+    }
+  }
+}
+@keyframes vl-rise {
+  from {
+    opacity: 0;
+    transform: translateY(3.5rem);
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes vl-tip {
+  from {
+    opacity: 0;
+    transform: perspective(70rem) translateY(5rem) rotateX(-16deg) scale(0.94);
+  }
+  28% {
+    opacity: 1;
+  }
+}
+@keyframes vl-slide {
+  from {
+    opacity: 0;
+    transform: translateX(calc(9rem * var(--dir, 1)));
+  }
+  28% {
+    opacity: 1;
+  }
+}
+@keyframes vl-settle {
+  from {
+    transform: scale(0.86) rotate(-3deg);
+  }
+}
+@keyframes vl-drip {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+@media print {
+  .section *,
+  .card {
+    animation: none !important;
+  }
+}
+
+/* ——— Parts of a page that are far away sleep until they are needed ———
+   The browser then has much less to measure when a page opens and when something is pressed. The
+   sizes are estimates for the scroll bar; the real ones are remembered once seen. */
+.home > .section:not(.story, :first-child) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 800px;
+}
+@media (max-width: 1023px) {
+  .home:not([data-theme-hero="theatre"]) > .story {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 1100px;
+  }
+}
+.product-grid > :is(.card, li):nth-child(n + 7) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+  /* Room for a card to lean out of its own box. */
+  overflow-clip-margin: 2rem;
+}
+
+/* ——— Between pages ——— */
+html:not([data-vt="mode"]) .site-header {
+  view-transition-name: site-header;
+}
+/* Pages can be pressed while they are still arriving. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.3s;
+}
+::view-transition-old(.page) {
+  animation: vt-leave 0.22s cubic-bezier(0.4, 0, 1, 1) both;
+}
+::view-transition-new(.page) {
+  animation: vt-arrive 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+/* The pressed cake crosses from its card to its place on the product page. */
+::view-transition-group(cake) {
+  animation-duration: 0.75s;
+  animation-timing-function: cubic-bezier(0.3, 1.05, 0.4, 1);
+  z-index: 3;
+}
+::view-transition-image-pair(cake) {
+  isolation: auto;
+}
+::view-transition-old(cake),
+::view-transition-new(cake) {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  animation-duration: 0.4s;
+}
+::view-transition-group(site-header) {
+  z-index: 4;
+}
+@keyframes vt-leave {
+  to {
+    opacity: 0;
+    scale: 0.985;
+  }
+}
+@keyframes vt-arrive {
+  from {
+    opacity: 0;
+    translate: 0 2.5rem;
+  }
+}
+
+/* Light to dark and back: the new colours open like a spotlight from the button. */
+[data-vt="mode"] [data-morph],
+[data-vt="mode"] [data-morph-target] {
+  view-transition-name: none !important;
+}
+[data-vt="mode"]::view-transition-group(root) {
+  animation: none;
+}
+[data-vt="mode"]::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+[data-vt="mode"]::view-transition-new(root) {
+  animation: vt-spot 0.9s cubic-bezier(0.6, 0, 0.2, 1) both;
+  mix-blend-mode: normal;
+}
+@keyframes vt-spot {
+  from {
+    clip-path: circle(0 at var(--vt-x, 50%) var(--vt-y, 0));
+  }
+  to {
+    clip-path: circle(var(--vt-r, 150vmax) at var(--vt-x, 50%) var(--vt-y, 0));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* ——— Fruit and petals drifting past the camera ———
+   Each piece bobs slowly by itself; scrolling moves near pieces further than far ones. */
+.floats {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.float {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  rotate: var(--turn);
+}
+.float img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: blur(var(--blur)) drop-shadow(0 0.9rem 0.8rem rgb(90 15 45 / 0.22));
+}
+[data-mode="dark"] .float img {
+  filter: blur(var(--blur)) brightness(0.82) drop-shadow(0 0.9rem 0.9rem rgb(0 0 0 / 0.45));
+}
+@media (max-width: 1023px) {
+  .float-wide {
+    display: none;
+  }
+  .float {
+    --k: 0.72;
+    width: calc(var(--s) * var(--k));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .float img {
+    animation: fl-bob var(--t) ease-in-out var(--late) infinite alternate;
+  }
+  @supports (animation-timeline: view()) {
+    @media (min-width: 1024px) {
+      .float {
+        animation: fl-pass linear both;
+        animation-timeline: view();
+        animation-range: cover;
+      }
+    }
+  }
+}
+@keyframes fl-bob {
+  from {
+    transform: translate3d(0, -0.35rem, 0) rotate(-5deg);
+  }
+  to {
+    transform: translate3d(0.25rem, 0.45rem, 0) rotate(6deg);
+  }
+}
+@keyframes fl-pass {
+  from {
+    translate: 0 calc(var(--near) * 5.5rem);
+  }
+  to {
+    translate: 0 calc(var(--near) * -5.5rem);
+  }
+}

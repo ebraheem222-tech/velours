@@ -1,0 +1,409 @@
+/*
+ * Rose Velours (light) and Rose Noir (dark): a velvet theatre for cakes. One idea, the stage, with
+ * two supporting ones: poured mirror glaze, and small loges for the collections. The homepage's
+ * parts are in theatre.css. The glaze card itself works in every theme.
+ */
+:root {
+  --stage-hi: var(--c-surface);
+  --stage-mid: var(--c-surface-alt);
+  --stage-lo: var(--c-line);
+  --glaze-hi: color-mix(in oklab, var(--c-highlight) 45%, #fff);
+  --glaze: var(--c-highlight);
+  --glaze-lo: var(--c-accent);
+  --cornice: var(--c-surface-alt);
+  --beam: rgb(255 255 255 / 0.4);
+}
+:root[data-theme="rose"] {
+  --stage-hi: #fff6f8;
+  --stage-mid: #fbd2dc;
+  --stage-lo: #f0a6ba;
+  --glaze-hi: #ffc4d4;
+  --glaze: #f07f9f;
+  --glaze-lo: #cf4a75;
+  --cornice: #f9bccb;
+  --beam: rgb(255 255 255 / 0.75);
+  --drape-shade: #8d2a52;
+  --cloth-0: #99305a;
+  --cloth-1: #cb628a;
+  --cloth-2: #ee97b2;
+  --cloth-3: #fbc4d2;
+  --cloth-4: #fff1f5;
+  --cloth-shade: #8d2a52;
+  --cord-0: #8a1440;
+  --cord-1: #d94a78;
+  --dr-hi: #ffe9ef;
+  --dr-0: #f6b4c6;
+  --dr-2: #e48aa8;
+  --dr-4: #b4517a;
+  --pd-side-hi: #ffffff;
+  --pd-side: #ffe9ee;
+  --pd-side-lo: #eeb3c3;
+  --pd-glaze-hi: #ffc9d7;
+  --pd-glaze: #f391ad;
+  --pd-glaze-lo: #dc5f86;
+}
+:root[data-theme="roseNoir"] {
+  --stage-hi: #7c2349;
+  --stage-mid: #451129;
+  --stage-lo: #1f0712;
+  --glaze-hi: #ff8fb0;
+  --glaze: #b92b5d;
+  --glaze-lo: #7a1439;
+  --cornice: #5b1634;
+  --beam: rgb(255 170 195 / 0.3);
+  --drape-shade: #0d0207;
+  --cloth-0: #16030a;
+  --cloth-1: #3d0b21;
+  --cloth-2: #711a3e;
+  --cloth-3: #a82f5c;
+  --cloth-4: #f087a8;
+  --cloth-shade: #0d0207;
+  --cord-0: #c2416f;
+  --cord-1: #ffc2d3;
+  --dr-hi: #c2446f;
+  --dr-0: #8f2850;
+  --dr-2: #5c1636;
+  --dr-4: #22060f;
+  --pd-side-hi: #8e2f55;
+  --pd-side: #571733;
+  --pd-side-lo: #2a0818;
+  --pd-glaze-hi: #ff8db0;
+  --pd-glaze: #cb3a6c;
+  --pd-glaze-lo: #85183f;
+}
+
+/* ——— Around the page ——— */
+[data-theme="rose"] .utility-bar {
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+}
+[data-theme="roseNoir"] .utility-bar {
+  background: #14040b;
+  color: var(--c-ink);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .nav-link::after {
+  /* A drop of glaze gathers under the link. */
+  inset-inline: calc(50% - 3px);
+  bottom: -0.35rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--glaze);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) :is(.nav-link:hover, .nav-link[aria-current="page"], .nav-link[aria-expanded="true"])::after {
+  transform: scaleY(1);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .mega {
+  border-radius: var(--r-media);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .site-header[data-overlay="true"] {
+  border-bottom-color: transparent;
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .sheet-center {
+  border-radius: var(--r-media);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .input {
+  padding-inline: 1.15rem;
+}
+
+/* The main button carries its own gloss, which crosses it on hover. */
+:is([data-theme="rose"], [data-theme="roseNoir"]) .btn-primary {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    0 10px 24px -14px var(--btn-bg);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% 0;
+  width: 2.75rem;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.45), transparent);
+  transform: translateX(-7rem) rotate(18deg);
+  pointer-events: none;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is([data-theme="rose"], [data-theme="roseNoir"]) .btn-primary:hover::after {
+    transform: translateX(32rem) rotate(18deg);
+    transition: transform 0.9s cubic-bezier(0.3, 0.6, 0.3, 1);
+  }
+}
+
+:is([data-theme="rose"], [data-theme="roseNoir"]) .btn-quiet {
+  border-color: color-mix(in oklab, var(--c-ink) 32%, transparent);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .btn-quiet:hover:not(:disabled) {
+  border-color: var(--c-ink);
+  background: color-mix(in oklab, var(--c-ink) 6%, transparent);
+}
+
+/* ——— Glaze card: the cake stands in front of a plate; active, glaze in its own flavour's colour
+   pours down behind it, the light finds it and a slice slides out ——— */
+.card-glaze,
+.card-glaze > .card-link,
+.gz-text {
+  display: flex;
+  flex-direction: column;
+}
+.card-glaze > .card-link,
+.gz-text {
+  flex: 1;
+}
+.gz-stage {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  perspective: 60rem;
+}
+.gz-plate {
+  position: absolute;
+  inset: 13% 0 0;
+  border-radius: min(var(--r-media), 2rem);
+  overflow: hidden;
+  /* Its light stays behind the cake. */
+  isolation: isolate;
+  /* Each cake stands in light of its own flavour: pistachio on green, caramel on gold. */
+  background: radial-gradient(
+    80% 62% at 50% 46% var(--in),
+    color-mix(in oklab, var(--fl-light, var(--stage-mid)) 22%, #fffdfb),
+    color-mix(in oklab, var(--fl-light, var(--stage-mid)) 52%, #fff4f4) 58%,
+    color-mix(in oklab, var(--fl-light, var(--stage-mid)) 76%, #ffe9ea) 100%
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--fl-base, var(--c-line)) 14%, transparent);
+  transition: box-shadow 0.6s var(--ease);
+}
+[data-mode="dark"] .gz-plate {
+  background: radial-gradient(
+    78% 60% at 50% 50% var(--in),
+    color-mix(in oklab, var(--fl-base, var(--stage-hi)) 62%, #a8466a),
+    color-mix(in oklab, var(--fl-deep, var(--stage-mid)) 62%, #4a132c) 62%,
+    color-mix(in oklab, var(--fl-deep, var(--c-surface)) 45%, #22070f) 100%
+  );
+}
+/* The floor the cake stands on, and its shadow. */
+.gz-plate::after {
+  content: "";
+  position: absolute;
+  inset: 62% -10% -30%;
+  border-radius: 50%;
+  background: radial-gradient(50% 42% at 50% 26% var(--in), color-mix(in oklab, var(--fl-deep, var(--c-ink)) 30%, transparent), transparent 72%);
+  opacity: calc(0.35 + var(--on) * 0.5);
+  transition: opacity var(--pace) var(--wait);
+}
+.gz-plate::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: radial-gradient(46% 40% at calc(50% + var(--lx) * 34%) calc(40% + var(--ly) * 30%), rgb(255 255 255 / 0.62), transparent 100%);
+  opacity: calc(var(--on) * 0.7);
+  transition: opacity var(--pace) var(--wait);
+}
+.gz-cake {
+  position: absolute;
+  inset-inline: -2%;
+  bottom: 1%;
+  aspect-ratio: 1;
+}
+.card-glaze .art {
+  transform: translateY(calc(var(--on) * -2.5%)) scale(calc(1 + var(--on) * 0.05));
+  transform-origin: 50% 78%;
+  transition: transform var(--pace) cubic-bezier(0.22, 1, 0.36, 1) var(--wait);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .gz-plate {
+    transform: rotateX(calc(var(--ly) * -3.5deg)) rotateY(calc(var(--lx) * 4.5deg));
+  }
+  .gz-cake {
+    /* Nearer to the viewer than the plate, so it moves further. */
+    transform: translate3d(calc(var(--lx) * 1.6%), calc(var(--ly) * 1%), 0);
+  }
+}
+.gz-text {
+  margin-top: 1.1rem;
+}
+.card-glaze .gz-text h3 {
+  line-height: 1.2;
+}
+:lang(ar) .card-glaze .gz-text h3 {
+  line-height: 1.45;
+}
+.gz-buy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  /* Level with the quick view button, and clear of it. */
+  margin-top: auto;
+  padding-top: 0.35rem;
+  min-height: 3.1rem;
+  padding-inline-end: 2.95rem;
+}
+.gz-price {
+  font-weight: 600;
+  line-height: 1.5;
+  /* On the narrowest phones "From" goes above the amount, never under the button beside it. */
+  white-space: normal;
+}
+.gz-add {
+  position: absolute;
+  bottom: 0;
+  inset-inline-end: 0;
+}
+.gz-add .icon-btn {
+  border-color: transparent;
+  background: var(--c-surface-alt);
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    transform 0.5s cubic-bezier(0.34, 1.6, 0.5, 1);
+}
+.gz-add .icon-btn:hover {
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+  transform: rotate(90deg);
+}
+.card-glaze .wish-btn {
+  top: 0.5rem;
+  inset-inline-end: 0.5rem;
+}
+@media (min-width: 768px) {
+  .card-glaze .wish-btn {
+    top: 4.25rem;
+    inset-inline-end: 0.9rem;
+  }
+}
+
+/* ——— Spotlight card (seasonal row): the house lights are low until the card is active ——— */
+:is([data-theme="rose"], [data-theme="roseNoir"]) .card-spot {
+  background: radial-gradient(75% 46% at 50% 60%, #a62b59 0%, #5c1433 46%, #2a0817 100%);
+  color: #ffe9ef;
+  border-radius: min(var(--r-media), 2rem);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .card-spot::before {
+  content: "";
+  position: absolute;
+  inset: -12% -40% 18%;
+  background: conic-gradient(from 160deg at 50% 0%, transparent 0deg, rgb(255 214 226 / 0.75) 12deg 28deg, transparent 40deg);
+  mask-image: linear-gradient(#000 30%, transparent 96%);
+  transform-origin: 50% 0;
+  transform: rotate(calc((1 - var(--on)) * 13deg * var(--dir, 1) + var(--lx) * -6deg));
+  opacity: calc(0.35 + var(--on) * 0.65);
+  transition:
+    transform var(--pace) cubic-bezier(0.22, 1, 0.36, 1) var(--wait),
+    opacity var(--pace) var(--wait);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .card-spot .art {
+  filter: brightness(calc(0.86 + var(--on) * 0.2));
+  transition:
+    transform var(--pace) cubic-bezier(0.22, 1, 0.36, 1) var(--wait),
+    filter var(--pace) var(--wait);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .card-cinematic .card-price {
+  color: #ffc2d3;
+}
+
+/* ——— Gift card: a box whose bow comes undone ——— */
+:is([data-theme="rose"], [data-theme="roseNoir"]) .card-box {
+  padding: 0;
+  border: 0;
+  border-radius: min(var(--r-media), 1.5rem);
+  background: radial-gradient(80% 60% at 50% 40%, var(--stage-hi), var(--stage-mid) 85%);
+  overflow: hidden;
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .card-box .media {
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .card-ribbon {
+  top: 0;
+  inset-inline: 0;
+  width: auto;
+  height: 100%;
+  background: none;
+  clip-path: none;
+}
+/* The band across a corner of the box, and the bow on it. */
+:is([data-theme="rose"], [data-theme="roseNoir"]) .card-ribbon::before {
+  content: "";
+  position: absolute;
+  top: 1.9rem;
+  inset-inline-start: -3rem;
+  width: 14rem;
+  height: 1.35rem;
+  background: linear-gradient(var(--glaze-hi), var(--glaze) 35%, var(--glaze-lo));
+  transform: rotate(calc(-45deg * var(--dir, 1))) scaleX(calc(1 - var(--on)));
+  transform-origin: calc(50% - 50% * var(--dir, 1)) 50%;
+  transform-origin: 5rem 50%;
+  transition: transform calc(var(--pace) * 0.8) cubic-bezier(0.6, 0, 0.2, 1) var(--wait);
+}
+[dir="rtl"]:is([data-theme="rose"], [data-theme="roseNoir"]) .card-ribbon::before {
+  transform-origin: calc(100% - 5rem) 50%;
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .card-ribbon::after {
+  content: "";
+  position: absolute;
+  top: 0.9rem;
+  inset-inline-start: 1.1rem;
+  width: 4.4rem;
+  height: 3.4rem;
+  background: var(--glaze-lo);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 88 68'%3E%3Cpath d='M44 26C34 6 12 2 6 10s4 26 34 22C28 40 18 52 16 64l12-6 6 8c2-14 6-24 10-31 4 7 8 17 10 31l6-8 12 6C70 52 60 40 48 32c30 4 40-14 34-22S54 6 44 26z'/%3E%3C/svg%3E") center / contain no-repeat;
+  background: linear-gradient(160deg, var(--glaze-hi), var(--glaze) 45%, var(--glaze-lo));
+  transform: rotate(calc(-45deg * var(--dir, 1) + var(--on) * 70deg)) translateY(calc(var(--on) * 9rem)) scale(calc(1 - var(--on) * 0.25));
+  opacity: calc(1 - var(--on));
+  transition:
+    transform calc(var(--pace) * 0.9) cubic-bezier(0.5, 0, 0.3, 1) var(--wait),
+    opacity calc(var(--pace) * 0.6) var(--wait);
+}
+
+/* ——— Other surfaces ——— */
+[data-theme="roseNoir"] .legend-swatch {
+  box-shadow: inset 0 0 0 1px rgb(255 210 222 / 0.42);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .media:not(.cutout) {
+  background: radial-gradient(75% 60% at 50% 42%, var(--stage-hi), var(--stage-mid) 85%);
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .site-footer {
+  background: var(--c-surface);
+}
+
+/* The product page's picture: the same plate, with glaze over its upper edge. */
+.gallery-stage .pour {
+  display: none;
+}
+[data-theme="rose"] .gallery-stage {
+  background: radial-gradient(
+    72% 60% at 50% 50%,
+    color-mix(in oklab, var(--fl-light, var(--stage-mid)) 22%, #fffdfb),
+    color-mix(in oklab, var(--fl-light, var(--stage-mid)) 62%, #fff4f4) 60%,
+    color-mix(in oklab, var(--fl-light, var(--stage-mid)) 88%, #ffe3e6) 100%
+  );
+}
+[data-theme="roseNoir"] .gallery-stage {
+  background: radial-gradient(
+    72% 60% at 50% 52%,
+    color-mix(in oklab, var(--fl-base, var(--stage-hi)) 62%, #a8466a),
+    color-mix(in oklab, var(--fl-deep, var(--stage-mid)) 62%, #4a132c) 64%,
+    color-mix(in oklab, var(--fl-deep, var(--c-surface)) 45%, #22070f) 100%
+  );
+}
+:is([data-theme="rose"], [data-theme="roseNoir"]) .gallery-stage .pour {
+  --on: 1;
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gallery-stage .pour-front {
+    animation: gz-run 1.8s cubic-bezier(0.25, 0.8, 0.3, 1) 0.35s both;
+  }
+  .gallery-stage .pour-back {
+    animation: gz-run 1.4s cubic-bezier(0.25, 0.8, 0.3, 1) 0.2s both;
+  }
+}
+@keyframes gz-run {
+  from {
+    transform: scaleY(0);
+  }
+}

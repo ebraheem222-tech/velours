@@ -84,8 +84,21 @@ describe("permissions", () => {
 });
 
 describe("themes", () => {
-  it("offers the six themes from the brief", () => {
-    expect(THEME_KEYS).toHaveLength(6);
+  it("offers eight themes, and pairs light and dark versions both ways", () => {
+    expect(THEME_KEYS).toHaveLength(8);
+    for (const key of THEME_KEYS) {
+      const other = THEMES[key].counterpart;
+      if (!other) continue;
+      expect(THEMES[other].counterpart).toBe(key);
+      expect(THEMES[other].mode).not.toBe(THEMES[key].mode);
+      // Switching may change colours only: the layout must not jump.
+      expect(THEMES[other].hero).toBe(THEMES[key].hero);
+      expect(THEMES[other].cards).toEqual(THEMES[key].cards);
+      expect(THEMES[other].layouts).toEqual(THEMES[key].layouts);
+      expect(THEMES[other].fonts).toEqual(THEMES[key].fonts);
+      expect(THEMES[other].type).toEqual(THEMES[key].type);
+      expect(THEMES[other].shape).toEqual(THEMES[key].shape);
+    }
   });
 
   it("keeps body text readable in every theme (WCAG AA, 4.5:1)", () => {
@@ -114,5 +127,25 @@ describe("allergens", () => {
     expect(new Set(merged).size).toBe(merged.length);
     expect(merged).toEqual(expect.arrayContaining(["milk", "eggs", "gluten"]));
     expect(merged).not.toContain("unicorn");
+  });
+});
+
+describe("store wording", () => {
+  it("lays the bakery's own words over the built-in ones without changing them", async () => {
+    const { STORE_TEXT, storeTextAt, storeTextKeys, withWords } = await import("./store-text");
+    const base = STORE_TEXT.en;
+    const mine = withWords(base, { "common.addToBag": "Into the box", "home.builderPoints.0": "Five tiers", "nope.nothing": "x", "common.close": "  " });
+    expect(mine.common.addToBag).toBe("Into the box");
+    expect(mine.home.builderPoints[0]).toBe("Five tiers");
+    expect(Array.isArray(mine.home.builderPoints)).toBe(true);
+    // Blank boxes and keys the store does not have change nothing; the built-in text stays as it was.
+    expect(mine.common.close).toBe(base.common.close);
+    expect(base.common.addToBag).toBe("Add to bag");
+    expect(mine.cart).toBe(base.cart);
+    expect(withWords(base, {})).toBe(base);
+    // Every key the admin lists leads to a text, in every language.
+    const keys = storeTextKeys();
+    expect(keys.length).toBeGreaterThan(300);
+    for (const k of keys) for (const l of ["ar", "he", "en"] as const) expect(typeof storeTextAt(STORE_TEXT[l], k), `${l} ${k}`).toBe("string");
   });
 });

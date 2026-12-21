@@ -10,6 +10,7 @@ import {
   type BannersDoc,
   type HomeDoc,
   type SiteDoc,
+  type WordsDoc,
   type ThemeDoc,
   PAGE_SLUGS,
 } from "@velours/shared";
@@ -19,6 +20,7 @@ import { badRequest, forbidden, notFound } from "../../lib/errors";
 import { paginate, route, slugParams } from "../../lib/http";
 import { getSetting } from "../../lib/settings";
 import { getContent } from "../content/service";
+import { frameSetDto } from "../admin/frames";
 import { activePromotions, discountFor } from "./promotions";
 import { mediaDto, productCard, productDetail, productDetailInclude, productInclude } from "./serialize";
 
@@ -61,10 +63,11 @@ export function catalogRoutes(svc: Services) {
 
   route(r, svc, { method: "get", path: "/api/v1/bootstrap", summary: "Store identity, theme, banners and settings for every page", tags: ["Storefront"] }, async ({ req }) => {
     const draft = wantsDraft(req);
-    const [site, theme, banners, store, tax, checkout, categories, promos] = await Promise.all([
+    const [site, theme, banners, words, store, tax, checkout, categories, promos] = await Promise.all([
       getContent<SiteDoc>(db, "site", draft),
       getContent<ThemeDoc>(db, "theme", draft),
       getContent<BannersDoc>(db, "banners", draft),
+      getContent<WordsDoc>(db, "words", draft),
       getSetting(db, "store"),
       getSetting(db, "tax"),
       getSetting(db, "checkout"),
@@ -72,9 +75,17 @@ export function catalogRoutes(svc: Services) {
       activePromotions(db, svc.now()),
     ]);
     const logo = site.logoMediaId ? await db.media.findUnique({ where: { id: site.logoMediaId } }) : null;
+    // The bakery's own wording, in this page's language only: a text it wrote in one language
+    // never replaces the built-in text of another.
+    const own: Record<string, string> = {};
+    for (const [key, text] of Object.entries(words.overrides)) {
+      const v = text[req.ctx.locale];
+      if (v) own[key] = v;
+    }
     return {
       preview: draft,
       site: { ...site, logo: mediaDto(svc.storage, logo) },
+      words: own,
       theme,
       banners: {
         ...banners,
@@ -95,9 +106,11 @@ export function catalogRoutes(svc: Services) {
         .map(async (s) => {
           switch (s.type) {
             case "hero": {
-              const featured = s.featuredProductId
-                ? (await cards({ id: s.featuredProductId }, [], 1))[0]
-                : (await cards({ isSignature: true }, [{ sortOrder: "asc" }], 1))[0];
+              // Without a choice of the bakery's: its first signature cake, or the second when the first
+              // already has the signature section further down to itself.
+              const signature = home.sections.some((x) => x.type === "signature" && x.enabled && !x.productId);
+              const pool = s.featuredProductId ? await cards({ id: s.featuredProductId }, [], 1) : await cards({ isSignature: true }, [{ sortOrder: "asc" }], 2);
+              const featured = (signature && !s.featuredProductId ? pool[1] : undefined) ?? pool[0];
               const [poster, video] = await Promise.all([
                 s.posterMediaId ? db.media.findUnique({ where: { id: s.posterMediaId } }) : null,
                 s.videoMediaId ? db.media.findUnique({ where: { id: s.videoMediaId } }) : null,
@@ -159,7 +172,7 @@ export function catalogRoutes(svc: Services) {
                 },
                 orderBy: { createdAt: "desc" },
                 take: 6,
-                include: { product: { select: { slug: true, name: true } } },
+                include: { product: { include: productInclude } },
               });
               return {
                 ...s,
@@ -170,7 +183,7 @@ export function catalogRoutes(svc: Services) {
                   title: rv.title,
                   body: rv.body,
                   isDemo: rv.isDemo,
-                  product: { slug: rv.product.slug, name: rv.product.name },
+                  product: { slug: rv.product.slug, name: rv.product.name, image: productCard(svc.storage, rv.product).image },
                 })),
               };
             }
@@ -191,6 +204,18 @@ export function catalogRoutes(svc: Services) {
               });
               return { ...s, media: links.map((l) => mediaDto(svc.storage, l.media)) };
             }
+            case "story":
+            case "cinema": {
+              const [poster, video, set] = await Promise.all([
+                s.posterMediaId ? db.media.findUnique({ where: { id: s.posterMediaId } }) : null,
+                s.videoMediaId ? db.media.findUnique({ where: { id: s.videoMediaId, kind: "VIDEO" } }) : null,
+                s.framesId ? db.frameSet.findUnique({ where: { id: s.framesId } }) : null,
+              ]);
+              const frames = frameSetDto(svc.storage, set);
+              // A scene with neither a video nor frames (deleted, or never chosen) has nothing to show.
+              if (s.type === "cinema" && !video && !frames) return null;
+              return { ...s, poster: mediaDto(svc.storage, poster), video: mediaDto(svc.storage, video), frames };
+            }
             case "weddings":
             case "atelier": {
               let m = s.mediaId ? await db.media.findUnique({ where: { id: s.mediaId } }) : null;
@@ -206,7 +231,7 @@ export function catalogRoutes(svc: Services) {
           }
         }),
     );
-    return { sections };
+    return { sections: sections.filter((x) => x !== null) };
   });
 
   route(r, svc, { method: "get", path: "/api/v1/products", summary: "List products with filters, search, sorting and pages", tags: ["Catalogue"], query: listQuery }, async ({ query }) => {

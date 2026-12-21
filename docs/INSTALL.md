@@ -86,18 +86,65 @@ database.
 
 ## Redrawing the demo pictures
 
-The demo product pictures in `assets/renders` are drawn from the 3D cakes. With `npm run dev`
-running:
+The demo pictures in `assets/renders` are drawn from the 3D cakes. With `npm run dev` running:
 
 ```
 npm run assets:render                    # only pictures that are missing
 npm run assets:render -- --force         # all of them
 npm run assets:render -- noir-velours    # one product
+npm run assets:render -- --art           # only the podium, glaze and ingredients of the design
+npm run assets:render -- --quick         # rough and fast, for checking shapes
 ```
 
-The seed imports them; on an existing database, re-import by starting again with a fresh store.
+This needs Google Chrome and a graphics card with a Vulkan driver (any recent NVIDIA, AMD or Intel
+one). Light is traced path by path, so a picture takes 15 to 90 seconds and all of them about an
+hour on a mid-range card.
 
-## Running the production build locally
+The seed imports the pictures into a new store. To replace the demo pictures in a store that already
+exists, run `npm run db:pictures`: it exchanges only pictures marked as demo, never the bakery's own.
+It also re-encodes pictures that were imported before the way the store encodes pictures changed
+(see "Pictures that look the same at a smaller size" below), so a store set up earlier gets the
+smaller files too.
+
+The podium and the small pictures of the design (`apps/web/src/art`) also exist as AVIF, a third of
+the size of their WebP. `assets:render` and `assets:drapes` remake them after drawing; to remake them
+by hand, or to check that none is missing or out of date:
+
+```
+npm run assets:avif                      # make missing and outdated AVIF versions
+npm run assets:avif -- --check           # only check (exits with 1 if one is missing or outdated)
+```
+
+### Pictures that look the same at a smaller size
+
+Every uploaded picture, and every demo picture, is made in three widths as AVIF and WebP. Instead
+of one fixed quality setting for all of them, each version is compared with the picture it was made
+from (structural similarity, patch by patch: do brightness, contrast and texture still match?) and
+the lowest setting that still looks the same is kept (`apps/api/src/lib/perceptual.ts`). A smooth
+cake on an empty background ends up much smaller; a cut face full of crumbs keeps its detail. The
+highest setting tried is the old fixed one, so no picture gets larger. On the demo pictures this made
+AVIF files 24% and WebP files 30% smaller (3.36 to 2.56 MB and 6.85 to 4.79 MB at 960 px). Encoding takes about two seconds a picture instead of
+under one, so preparing a brand-new store with demo pictures takes about three and a half minutes.
+
+## Trying the store on a phone
+
+Both `npm run dev` and `npm run preview` (below) print an address such as
+`http://192.168.1.20:3050` when they start. Open it on a phone on the same Wi-Fi. If the page does
+not open, allow Node.js through the Windows firewall for private networks. This works only for a
+store that runs on your own computer: a live store accepts its own address alone.
+
+## Running the fast version locally
+
+```
+npm run build
+npm run preview
+```
+
+`npm run preview` runs the built storefront and admin with your local data and the test payment
+provider. Pages open several times faster than with `npm run dev`; use it to show the store to
+others. Stop `npm run dev` first (they use the same ports), and build again after changing code.
+
+## Running in production mode
 
 ```
 npm run build

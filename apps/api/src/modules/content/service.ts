@@ -8,6 +8,7 @@ const DEFAULTS: Record<string, unknown> = {
   theme: DEFAULT_THEME,
   home: DEFAULT_HOME,
   banners: DEFAULT_BANNERS,
+  words: { overrides: {} },
 };
 
 const EMPTY_PAGE: PageDoc = { title: {}, intro: {}, blocks: [], seo: { title: {}, description: {} } };

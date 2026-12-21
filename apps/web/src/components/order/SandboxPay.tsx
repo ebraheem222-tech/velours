@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, ApiError } from "@/lib/client-api";
+import { api, ApiError, goTo } from "@/lib/client-api";
 import { errorText } from "@/lib/fmt";
 import { useStore } from "@/lib/store-context";
 
@@ -15,7 +15,7 @@ export function SandboxPay({ paymentId, cancelUrl }: { paymentId: string; cancel
     setError(null);
     try {
       const r = await api<{ redirectUrl: string }>(`/payments/sandbox/${paymentId}/complete`, { method: "POST", body: { outcome } });
-      window.location.assign(r.redirectUrl);
+      goTo(r.redirectUrl);
     } catch (e) {
       setError(errorText(m, e instanceof ApiError ? e.code : undefined));
       setBusy(null);

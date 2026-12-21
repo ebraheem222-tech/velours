@@ -93,7 +93,10 @@ export async function api<T>(path: string, init: CallInit = {}): Promise<T> {
 }
 
 export function newKey(): string {
-  return crypto.randomUUID();
+  // randomUUID exists only on https and localhost; a phone trying the store by its network address
+  // has neither.
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Downloads a file the API produces (e.g. a CSV), asking for the password first when the API wants it. */

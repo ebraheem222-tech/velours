@@ -1,7 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import { contactSchema, emailSchema, inquirySchema, newsletterSchema } from "@velours/shared";
+import type { Request } from "express";
 import type { Services } from "../../lib/context";
+import { shieldOf } from "../../lib/shield";
 import { safeEqual } from "../../lib/crypto";
 import { badRequest } from "../../lib/errors";
 import { ok, route } from "../../lib/http";
@@ -13,6 +15,10 @@ export function formRoutes(svc: Services) {
   const r = Router();
   const db = svc.db;
 
+  const caught = async (req: Request) => {
+    await shieldOf(svc).strike(req, "honeypot");
+    return ok;
+  };
   const tellOwner = async (subject: string, body: string) => {
     const n = await getSetting(db, "notifications");
     if (!n.ownerEmail) return;
@@ -23,9 +29,9 @@ export function formRoutes(svc: Services) {
     r,
     svc,
     { method: "post", path: "/api/v1/newsletter", summary: "Subscribe (a confirmation email is sent first)", tags: ["Forms"], limit: "forms", body: newsletterSchema },
-    async ({ body }) => {
-      // Bots fill the hidden field; they get the same answer and nothing is stored.
-      if (body.website) return ok;
+    async ({ req, body }) => {
+      // Bots fill the hidden field; they get the same answer, nothing is stored, and their address earns points.
+      if (body.website) return caught(req);
       await subscribeNewsletter(svc, body.email, body.locale, "form");
       return ok;
     },
@@ -63,8 +69,8 @@ export function formRoutes(svc: Services) {
     r,
     svc,
     { method: "post", path: "/api/v1/contact", summary: "Send a message to the patisserie", tags: ["Forms"], limit: "forms", body: contactSchema, status: 201 },
-    async ({ body }) => {
-      if (body.website) return ok;
+    async ({ req, body }) => {
+      if (body.website) return caught(req);
       await db.contactMessage.create({ data: { name: body.name, email: body.email, phone: body.phone || null, subject: body.subject, message: body.message } });
       await tellOwner(`Contact form: ${body.subject}`, `${body.name} <${body.email}>\n\n${body.message}`);
       void svc.jobs.enqueue("outbox:flush");
@@ -77,7 +83,7 @@ export function formRoutes(svc: Services) {
     svc,
     { method: "post", path: "/api/v1/inquiries", summary: "Ask about a wedding, event or corporate order", tags: ["Forms"], limit: "forms", body: inquirySchema, status: 201 },
     async ({ req, body }) => {
-      if (body.website) return ok;
+      if (body.website) return caught(req);
       await db.inquiry.create({
         data: {
           kind: body.kind,

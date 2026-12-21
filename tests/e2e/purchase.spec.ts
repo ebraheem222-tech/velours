@@ -75,3 +75,19 @@ test("checkout explains what is missing instead of failing silently", async ({ p
   await expect(page.getByRole("alert").first()).toBeVisible();
   await expect(page).toHaveURL(/\/en\/checkout/);
 });
+
+test("a message typed for the cake is carved into its picture and goes to the bag", async ({ page }) => {
+  const problems = watchErrors(page);
+  await page.goto("/en/p/noir-velours");
+  // Looking at the cut-open picture: writing brings the whole cake back, where the message goes.
+  await page.locator(".gallery-thumb").nth(1).click();
+  await page.getByLabel(/Message on the cake/).fill("Happy birthday Sara");
+  // A message this long is written on two lines.
+  await expect(page.locator(".gallery-stage .cake-writing-ink")).toHaveCount(2);
+  await expect.poll(() => page.locator(".gallery-stage .cake-writing-ink").allTextContents().then((t) => t.join(" "))).toBe("Happy birthday Sara");
+  await page.getByRole("button", { name: "Add to bag" }).first().click();
+  await expect
+    .poll(async () => ((await (await page.request.get("/api/v1/cart")).json()).lines ?? []).map((l: { inscription?: string }) => l.inscription), { timeout: 20_000 })
+    .toContain("Happy birthday Sara");
+  expect(problems).toEqual([]);
+});

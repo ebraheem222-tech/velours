@@ -1,14 +1,14 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DEFAULT_HOURS, mergeAllergens, SYSTEM_ROLES, type LocalizedText } from "@velours/shared";
 import { loadEnv } from "../config/env";
 import { hashPassword, randomToken } from "../lib/crypto";
-import { processImage } from "../lib/images";
 import { repoRoot } from "../lib/root";
 import { createServices } from "../services";
 import { DEFAULT_BANNERS, DEFAULT_HOME, DEFAULT_SITE, DEFAULT_THEME } from "../modules/content/defaults";
 import { productSearchText } from "../modules/catalog/search";
 import { recomputeRating } from "../modules/admin/marketing";
+import { findDemoPicture, storeDemoPicture } from "./demo-pictures";
 import { BUILDER_OPTIONS, BUILDER_SETTINGS, CATEGORIES, COLLECTIONS, INGREDIENTS, PRODUCTS, SLOTS, t, ZONES } from "./seed-data";
 import { PAGES } from "./seed-pages";
 
@@ -106,32 +106,10 @@ async function content() {
 
 /** Imports a rendered demo image (made by `npm run assets:render`) when it exists. */
 async function importImage(file: string, key: string, alt: LocalizedText): Promise<string | null> {
-  const existing = await db.media.findUnique({ where: { storageKey: `${key}.webp` } });
+  const existing = await findDemoPicture(svc, key);
   if (existing) return existing.id;
   if (!withPictures || !existsSync(file)) return null;
-  const img = await processImage(readFileSync(file));
-  await svc.storage.put(`${key}.webp`, img.original, "image/webp");
-  const variants = [];
-  for (const v of img.variants) {
-    const vk = `${key}-${v.width}.${v.format}`;
-    await svc.storage.put(vk, v.data, `image/${v.format}`);
-    variants.push({ format: v.format, width: v.width, key: vk, bytes: v.data.length });
-  }
-  const m = await db.media.create({
-    data: {
-      kind: "IMAGE",
-      storageKey: `${key}.webp`,
-      mime: "image/webp",
-      bytes: img.original.length,
-      width: img.width,
-      height: img.height,
-      variants: variants as never,
-      blurDataUrl: img.blurDataUrl,
-            transparent: img.transparent,
-      alt: alt as never,
-      isDemo: true,
-    },
-  });
+  const m = await db.media.create({ data: { kind: "IMAGE", ...(await storeDemoPicture(svc, file, key)), alt: alt as never, isDemo: true } });
   return m.id;
 }
 

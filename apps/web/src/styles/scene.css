@@ -1,0 +1,384 @@
+/*
+ * The bakery's own videos: behind the opening scene, in the cake's place, in the "how a cake is
+ * made" film, and in cinematic scenes of their own. A video always appears over its poster once it
+ * has a picture, and words on it sit on a veil the bakery sets (--shade, 0 to 0.8).
+ */
+
+/* ——— One video ——— */
+.scene-video {
+  position: relative;
+  overflow: hidden;
+  background: #14060b;
+}
+.scene-video-poster,
+.scene-video-poster img,
+.scene-video-film {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.scene-video-film {
+  display: block;
+  opacity: 0;
+  transition: opacity 0.9s var(--ease);
+}
+.scene-video[data-shown="true"] .scene-video-film {
+  opacity: 1;
+}
+.scene-video-tools {
+  position: absolute;
+  z-index: 3;
+  inset-block-end: clamp(0.75rem, 2.4vw, 1.5rem);
+  inset-inline-end: clamp(0.75rem, 2.4vw, 1.5rem);
+  display: flex;
+  gap: 0.5rem;
+}
+.scene-video-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 999px;
+  background: rgb(20 6 11 / 0.5);
+  color: #fff;
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition:
+    background-color 0.2s var(--ease),
+    transform 0.2s var(--ease);
+}
+.scene-video-button:hover {
+  background: rgb(20 6 11 / 0.75);
+}
+.scene-video-button:active {
+  transform: scale(0.94);
+}
+.scene-video-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* ——— A film of pictures, moved by scrolling ——— */
+.frames-player {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #14060b;
+}
+.frames-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.6s var(--ease);
+}
+.frames-player[data-shown="true"] .frames-canvas {
+  opacity: 1;
+}
+
+/* ——— The opening scene ——— */
+.hero[data-video] {
+  --shade: 0.35;
+}
+.hero-film {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+.hero-film-video {
+  position: absolute;
+  inset: 0;
+}
+.hero-film-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      70% 60% at 50% 45%,
+      rgb(12 3 7 / calc(var(--shade) * 0.9)),
+      transparent 100%
+    ),
+    linear-gradient(
+      rgb(12 3 7 / calc(var(--shade) * 0.55)),
+      rgb(12 3 7 / var(--shade)) 85%
+    );
+}
+/* Words on the film are light, whatever the theme. */
+.hero[data-video="backdrop"] {
+  --c-ink: #fff8fa;
+  --c-ink-muted: rgb(255 248 250 / 0.82);
+  --c-line: rgb(255 248 250 / 0.55);
+  --c-surface: #1b0a11;
+  /* The page's text colour is inherited as a colour, not as the variable: set it again here. */
+  color: var(--c-ink);
+}
+.hero[data-video="backdrop"] .hero-grid {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: min(100svh, 60rem);
+}
+.hero[data-video="backdrop"] .hero-copy {
+  max-width: 44rem;
+  /* Legible on the film and on the closed curtain before it parts. */
+  text-shadow:
+    0 1px 3px rgb(46 6 22 / 0.65),
+    0 4px 30px rgb(46 6 22 / 0.6);
+}
+.hero[data-video="backdrop"] .hero-sub {
+  color: var(--c-ink-muted);
+}
+/* A soft shadow behind the words: they are read over the closed curtain first, then over the film. */
+.hero[data-video="backdrop"] .hero-copy {
+  position: relative;
+}
+.hero[data-video="backdrop"] .hero-copy::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -18% -12%;
+  background: radial-gradient(
+    closest-side,
+    rgb(40 5 18 / 0.42),
+    rgb(40 5 18 / 0.18) 60%,
+    transparent
+  );
+  pointer-events: none;
+}
+/* The curtain hangs at the sides: on the stage the pause button stands in the middle, clear of it. */
+[data-composition="theatre"] .hero-film .scene-video-tools {
+  inset-inline: 0;
+  inset-block-end: clamp(3.75rem, 8vw, 6.5rem);
+  justify-content: center;
+}
+/* In the cake's place: a screen on the stage. */
+.hero-visual-film {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  width: 100%;
+}
+.hero-screen {
+  width: min(92vw, 44rem);
+  aspect-ratio: var(--ratio, 16 / 9);
+  max-height: 62svh;
+  border-radius: clamp(0.9rem, 2vw, 1.5rem);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.25) inset,
+    0 30px 60px -24px rgb(40 6 20 / 0.55),
+    0 12px 24px -12px rgb(40 6 20 / 0.4);
+}
+/* On the stage the screen takes the middle of the row the cake stands in, the cake's name under it. */
+[data-composition="theatre"] .hero-visual.hero-visual-film {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-column: 1 / -1;
+  margin-top: clamp(1.5rem, 4vw, 2.5rem);
+}
+[data-composition="theatre"] .hero-visual-film .hero-featured {
+  grid-area: auto;
+  justify-self: center;
+  align-items: center;
+  max-width: none;
+  margin: 0;
+  text-align: center;
+}
+@media (min-width: 1024px) {
+  [data-composition="theatre"] .hero-visual.hero-visual-film {
+    grid-area: featured / featured / legend / legend;
+    align-self: start;
+    padding-bottom: clamp(3rem, 6vw, 5rem);
+  }
+  [data-composition="theatre"] .hero-screen {
+    width: min(56vw, 60rem);
+    max-height: 56svh;
+  }
+}
+
+/* ——— The "how a cake is made" film ——— */
+.story-clip-film .scene-video {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+}
+.story-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-card, 1rem);
+}
+
+/* ——— A cinematic scene ——— */
+.cinema {
+  position: relative;
+  --shade: 0.35;
+  background: #14060b;
+  color: #fff8fa;
+}
+.cinema-frame {
+  position: relative;
+  display: grid;
+  height: 100svh;
+  min-height: 26rem;
+  overflow: hidden;
+}
+.cinema[data-size="wide"]:not([data-mode="scroll"]) .cinema-frame {
+  height: auto;
+  aspect-ratio: 21 / 9;
+  min-height: min(26rem, 80svh);
+  max-height: 100svh;
+}
+.cinema-video {
+  position: absolute;
+  inset: 0;
+}
+.cinema-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    rgb(12 3 7 / calc(var(--shade) * 0.45)),
+    rgb(12 3 7 / var(--shade)) 55%,
+    rgb(12 3 7 / calc(var(--shade) * 1.25))
+  );
+}
+.cinema-copy {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  padding-block: clamp(3rem, 9vw, 7rem) clamp(4.5rem, 10vw, 7.5rem);
+  text-align: start;
+  text-shadow: 0 2px 22px rgb(0 0 0 / 0.45);
+  pointer-events: none;
+}
+.cinema-copy > * {
+  pointer-events: auto;
+}
+.cinema[data-align="center"] .cinema-copy {
+  align-self: center;
+  justify-items: center;
+  text-align: center;
+}
+.cinema[data-align="end"] .cinema-copy {
+  justify-items: end;
+  text-align: end;
+}
+.cinema-title {
+  max-width: 18ch;
+  color: #fff8fa;
+  text-wrap: balance;
+}
+.cinema-body {
+  max-width: 38rem;
+  color: rgb(255 248 250 / 0.86);
+}
+.cinema-cta {
+  margin-top: 0.5rem;
+  text-shadow: none;
+}
+/* Scroll mode: the scene holds still for three screens of scrolling while the film runs. */
+@media (prefers-reduced-motion: no-preference) {
+  .cinema[data-mode="scroll"] {
+    height: 300svh;
+  }
+  .cinema[data-mode="scroll"] .cinema-frame {
+    position: sticky;
+    top: 0;
+  }
+}
+
+/* ——— Sections still on their way ——— */
+/*
+ * A section the visitor has not come near yet keeps its own height (measured on the store's
+ * homepage, phones and computers), so the page keeps its length and what comes after stays where it
+ * will be: the film of a cake being made must not seem nearer than it is, or phones fetch it early.
+ */
+.defer {
+  display: block;
+  min-height: var(--h, 900px);
+}
+.defer[data-type="bestsellers"] {
+  --h: 1600px;
+}
+.defer[data-type="flavours"] {
+  --h: 1070px;
+}
+.defer[data-type="signature"] {
+  --h: 940px;
+}
+.defer[data-type="seasonal"] {
+  --h: 1630px;
+}
+.defer[data-type="builder"] {
+  --h: 840px;
+}
+.defer[data-type="weddings"] {
+  --h: 710px;
+}
+.defer[data-type="gifts"] {
+  --h: 640px;
+}
+.defer[data-type="atelier"] {
+  --h: 310px;
+}
+.defer[data-type="reviews"] {
+  --h: 1300px;
+}
+.defer[data-type="gallery"] {
+  --h: 875px;
+}
+.defer[data-type="newsletter"] {
+  --h: 310px;
+}
+.defer[data-type="cinema"] {
+  --h: 100svh;
+}
+.defer[data-type="cinema"][data-variant="wide"] {
+  --h: max(min(26rem, 80svh), 42.86vw);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .defer[data-type="cinema"][data-variant="scroll"] {
+    --h: 300svh;
+  }
+}
+@media (min-width: 1024px) {
+  .defer[data-type="bestsellers"] {
+    --h: 1460px;
+  }
+  .defer[data-type="flavours"] {
+    --h: 965px;
+  }
+  .defer[data-type="signature"] {
+    --h: 746px;
+  }
+  .defer[data-type="seasonal"] {
+    --h: 810px;
+  }
+  .defer[data-type="builder"] {
+    --h: 792px;
+  }
+  .defer[data-type="weddings"] {
+    --h: 773px;
+  }
+  .defer[data-type="gifts"] {
+    --h: 670px;
+  }
+  .defer[data-type="atelier"] {
+    --h: 320px;
+  }
+  .defer[data-type="reviews"] {
+    --h: 550px;
+  }
+  .defer[data-type="gallery"] {
+    --h: 1545px;
+  }
+  .defer[data-type="newsletter"] {
+    --h: 260px;
+  }
+}

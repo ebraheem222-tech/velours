@@ -27,7 +27,7 @@ export const DEFAULT_SITE: SiteDoc = {
   },
 };
 
-export const DEFAULT_THEME: ThemeDoc = { key: "noir", overrides: {} };
+export const DEFAULT_THEME: ThemeDoc = { key: "rose", overrides: {} };
 
 export const DEFAULT_BANNERS: BannersDoc = {
   announcement: {
@@ -63,6 +63,8 @@ export const DEFAULT_HOME: HomeDoc = {
       featuredProductId: null,
       posterMediaId: null,
       videoMediaId: null,
+      videoLayout: "backdrop",
+      shade: 35,
     },
     {
       id: "collections",
@@ -135,6 +137,9 @@ export const DEFAULT_HOME: HomeDoc = {
           },
         },
       ],
+      videoMediaId: null,
+      posterMediaId: null,
+      videoMode: "scroll",
     },
     {
       id: "flavours",

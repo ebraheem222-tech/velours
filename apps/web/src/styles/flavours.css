@@ -33,7 +33,7 @@
   gap: 0.85rem;
   width: 100%;
   padding-block: 0.45rem;
-  font-size: clamp(1.15rem, 1.7vw, 1.5rem);
+  font-size: calc(clamp(1.15rem, 1.7vw, 1.5rem) * var(--fit-display));
   color: var(--c-ink-muted);
   text-align: start;
   transition: color 0.2s;
@@ -63,7 +63,8 @@
   overflow: hidden;
   border-radius: min(var(--r-media), 1.5rem);
   background: var(--f-deep);
-  color: var(--f-light);
+  /* The flavour's light colour alone is too close to the ground for the darkest chocolates. */
+  color: color-mix(in oklab, var(--f-light) 38%, #fff);
   min-height: 34rem;
   transition: background-color 0.6s var(--ease);
 }
@@ -122,8 +123,13 @@
   z-index: 1;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 18px 28px rgb(0 0 0 / 0.35));
+  scale: 1.16;
   animation: fl-enter 0.8s var(--ease) both;
+}
+/* The picture the page opens with is there at once: fading in from nothing, it would count as shown
+   (Largest Contentful Paint) only when the page next repaints, which on a slow phone was a second later. */
+.flavour-stage[data-first] .flavour-art {
+  animation: none;
 }
 @keyframes fl-enter {
   from {
@@ -143,14 +149,14 @@
   }
 }
 .flavour-name {
-  font-size: clamp(2.4rem, 4.6vw, 4.2rem);
+  font-size: calc(clamp(2.4rem, 4.6vw, 4.2rem) * var(--fit-display));
   line-height: 1;
   color: #fff;
   mix-blend-mode: normal;
 }
 .flavour-note {
   margin-top: 1rem;
-  font-size: 1.1rem;
+  font-size: max(var(--fs-min), calc(1.1rem * var(--fit-text)));
   max-width: 34ch;
 }
 .flavour-facts {
@@ -159,8 +165,8 @@
   margin-top: 2rem;
 }
 .flavour-facts dt {
-  font-size: 0.85rem;
-  opacity: 0.75;
+  font-size: max(var(--fs-min), calc(0.85rem * var(--fit-text)));
+  opacity: 0.85;
   margin-bottom: 0.35rem;
 }
 .flavour-pair {
@@ -170,7 +176,7 @@
   padding: 0.35rem 0.8rem;
   border: 1px solid color-mix(in oklab, var(--f-light) 45%, transparent);
   border-radius: 999px;
-  font-size: 0.9rem;
+  font-size: max(var(--fs-min), calc(0.9rem * var(--fit-text)));
 }
 .flavour-pair:hover {
   background: color-mix(in oklab, var(--f-light) 14%, transparent);
@@ -343,6 +349,9 @@
   animation:
     fl-enter 0.8s var(--ease) both,
     fl-float 5s ease-in-out 0.8s infinite;
+}
+[data-motion="float"] .flavour-stage[data-first] .flavour-art {
+  animation: fl-float 5s ease-in-out infinite;
 }
 @keyframes fl-float {
   50% {

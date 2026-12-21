@@ -1,6 +1,9 @@
 import { createHash, createHmac } from "node:crypto";
-import { mkdir, readFile, rm, writeFile, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { copyFile, mkdir, readFile, rename, rm, writeFile, stat } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
+import { Readable } from "node:stream";
+import type { ReadableStream as WebStream } from "node:stream/web";
 import type { AppEnv } from "../config/env";
 
 /**
@@ -12,10 +15,55 @@ import type { AppEnv } from "../config/env";
 export interface Storage {
   readonly driver: "local" | "s3";
   put(key: string, data: Buffer, contentType: string, isPrivate?: boolean): Promise<void>;
+  /** Stores a file already on this server's disk (a large upload) without holding all of it in memory. */
+  putFile(key: string, path: string, contentType: string, isPrivate?: boolean): Promise<void>;
   get(key: string, isPrivate?: boolean): Promise<Buffer | null>;
+  /**
+   * Opens a file to send it on, whole or one byte range of it. Browsers ask videos for ranges: to
+   * start playing before the whole file has arrived, and to jump to any moment of it.
+   */
+  open(key: string, isPrivate?: boolean, range?: string): Promise<Opened | null>;
   remove(key: string, isPrivate?: boolean): Promise<void>;
   /** Address a browser can load the file from (public files only). */
   publicUrl(key: string): string;
+}
+
+/** Bytes start..end, both included; no end means to the end of the file. */
+export interface ByteRange {
+  start: number;
+  end?: number;
+}
+
+/** An opened file: the part asked for (the whole file when no range was asked), or a range beyond its end. */
+export type Opened =
+  | {
+      /** Size of the whole file. */
+      size: number;
+      start: number;
+      end: number;
+      /** Only part of the file is sent (an answer of 206). */
+      partial: boolean;
+      body: Readable;
+    }
+  | { size: number; unsatisfiable: true };
+
+/**
+ * Reads an HTTP Range header ("bytes=0-", "bytes=500-999", "bytes=-500") against a file's size.
+ * Only one range: browsers ask for one at a time. Returns null for no (or an unusable) header, and
+ * "unsatisfiable" when the range lies beyond the end of the file.
+ */
+export function parseRange(header: string | undefined, size: number): ByteRange | null | "unsatisfiable" {
+  const m = header ? /^bytes=(\d*)-(\d*)$/.exec(header.trim()) : null;
+  if (!m || (m[1] === "" && m[2] === "")) return null;
+  if (m[1] === "") {
+    const suffix = Number(m[2]);
+    if (suffix === 0) return "unsatisfiable";
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(m[1]);
+  const end = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
+  if (start >= size || end < start) return "unsatisfiable";
+  return { start, end };
 }
 
 export function safeKey(key: string): string {
@@ -37,6 +85,12 @@ export function localStorage(env: AppEnv, baseDir: string): Storage {
       await mkdir(dirname(p), { recursive: true });
       await writeFile(p, data);
     },
+    async putFile(key, path, _type, isPrivate) {
+      const p = pathOf(key, isPrivate);
+      await mkdir(dirname(p), { recursive: true });
+      // A rename is instant on the same disk; across disks (another drive) the file is copied.
+      await rename(path, p).catch(() => copyFile(path, p));
+    },
     async get(key, isPrivate) {
       try {
         const p = pathOf(key, isPrivate);
@@ -45,6 +99,23 @@ export function localStorage(env: AppEnv, baseDir: string): Storage {
       } catch {
         return null;
       }
+    },
+    async open(key, isPrivate, range) {
+      let p: string;
+      let size: number;
+      try {
+        p = pathOf(key, isPrivate);
+        const st = await stat(p);
+        if (!st.isFile()) return null;
+        size = st.size;
+      } catch {
+        return null;
+      }
+      const want = parseRange(range, size);
+      if (want === "unsatisfiable") return { size, unsatisfiable: true };
+      const start = want?.start ?? 0;
+      const end = want?.end ?? size - 1;
+      return { size, start, end, partial: want !== null, body: createReadStream(p, size === 0 ? undefined : { start, end }) };
     },
     async remove(key, isPrivate) {
       await rm(pathOf(key, isPrivate), { force: true });
@@ -108,7 +179,7 @@ export function signS3Request(opts: {
 export function s3Storage(env: AppEnv, fetcher: typeof fetch = fetch): Storage {
   const endpoint = (env.S3_ENDPOINT ?? `https://s3.${env.S3_REGION}.amazonaws.com`).replace(/\/$/, "");
   const bucketFor = (isPrivate?: boolean) => (isPrivate ? env.S3_PRIVATE_BUCKET || env.S3_BUCKET! : env.S3_BUCKET!);
-  const call = async (method: string, key: string, isPrivate?: boolean, body?: Buffer, contentType?: string) => {
+  const call = async (method: string, key: string, isPrivate?: boolean, body?: Buffer, contentType?: string, extra: Record<string, string> = {}) => {
     const url = new URL(`${endpoint}/${bucketFor(isPrivate)}/${safeKey(key)}`);
     const headers = signS3Request({
       method,
@@ -120,7 +191,7 @@ export function s3Storage(env: AppEnv, fetcher: typeof fetch = fetch): Storage {
       contentType,
     });
     if (method === "PUT") headers["cache-control" as keyof typeof headers] = "public, max-age=31536000, immutable";
-    return fetcher(url, { method, headers, body: body ? new Uint8Array(body) : undefined });
+    return fetcher(url, { method, headers: { ...headers, ...extra }, body: body ? new Uint8Array(body) : undefined });
   };
   return {
     driver: "s3",
@@ -128,11 +199,33 @@ export function s3Storage(env: AppEnv, fetcher: typeof fetch = fetch): Storage {
       const res = await call("PUT", key, isPrivate, data, contentType);
       if (!res.ok) throw new Error(`storage upload failed (${res.status})`);
     },
+    async putFile(key, path, contentType, isPrivate) {
+      // Signed with the whole body's checksum, so the file is read once here.
+      await this.put(key, await readFile(path), contentType, isPrivate);
+    },
     async get(key, isPrivate) {
       const res = await call("GET", key, isPrivate);
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`storage read failed (${res.status})`);
       return Buffer.from(await res.arrayBuffer());
+    },
+    async open(key, isPrivate, range) {
+      // The service reads the range itself (the same header syntax) and says which bytes it sends.
+      const asked: Record<string, string> = range && /^bytes=\d*-\d*$/.test(range.trim()) ? { range: range.trim() } : {};
+      const res = await call("GET", key, isPrivate, undefined, undefined, asked);
+      const sent = /^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(res.headers.get("content-range") ?? "");
+      if (res.status === 404 || res.status === 416) {
+        await res.body?.cancel();
+        const total = /\/(\d+)$/.exec(res.headers.get("content-range") ?? "")?.[1];
+        return res.status === 416 ? { size: Number(total ?? 0), unsatisfiable: true } : null;
+      }
+      if (!res.ok || !res.body) throw new Error(`storage read failed (${res.status})`);
+      const length = Number(res.headers.get("content-length") ?? 0);
+      const body = Readable.fromWeb(res.body as unknown as WebStream);
+      if (res.status === 206 && sent) {
+        return { size: sent[3] === "*" ? Number(sent[2]) + 1 : Number(sent[3]), start: Number(sent[1]), end: Number(sent[2]), partial: true, body };
+      }
+      return { size: length, start: 0, end: length - 1, partial: false, body };
     },
     async remove(key, isPrivate) {
       const res = await call("DELETE", key, isPrivate);

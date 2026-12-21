@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { api, ApiError } from "@/lib/client-api";
+import { api, ApiError, goTo } from "@/lib/client-api";
 import { errorText } from "@/lib/fmt";
 import { useStore } from "@/lib/store-context";
 
@@ -21,7 +21,7 @@ export function PayAgain({ number, token, label }: { number: string; token?: str
           setError(null);
           try {
             const r = await api<{ redirectUrl: string | null; error: string | null }>(`/orders/${encodeURIComponent(number)}/pay`, { method: "POST", body: { t: token } });
-            if (r.redirectUrl) window.location.assign(r.redirectUrl);
+            if (r.redirectUrl) goTo(r.redirectUrl);
             else {
               setError(errorText(m, "payment_unavailable"));
               setBusy(false);

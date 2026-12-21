@@ -26,3 +26,6 @@ scripts/.render-tmp/
 
 # Speed measurements (npm run measure)
 web-vitals.json
+
+# Graphics lab results (npm run bench:3d)
+bench-3d.json

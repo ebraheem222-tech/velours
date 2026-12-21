@@ -5,7 +5,7 @@ import { PageHead } from "@/components/catalog/PageHead";
 import { InquiryForm } from "@/components/content/Forms";
 import { PageBlocks } from "@/components/content/PageBlocks";
 import { ProductCard } from "@/components/store/ProductCard";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { pageMeta } from "@/lib/seo";
 import { apiGet, getBootstrap, getPage, getTheme } from "@/lib/server-api";
 import type { Paged, ProductCard as Card } from "@/lib/types";
@@ -16,13 +16,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   const doc = await getPage("weddings", locale);
-  return pageMeta(locale, "/weddings", pickText(doc?.seo.title, locale) || pickText(doc?.title, locale) || messages(locale).nav.weddings, pickText(doc?.intro, locale));
+  return pageMeta(locale, "/weddings", pickText(doc?.seo.title, locale) || pickText(doc?.title, locale) || (await getMessages(locale)).nav.weddings, pickText(doc?.intro, locale));
 }
 
 export default async function WeddingsPage({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const m = messages(locale);
+  const m = await getMessages(locale);
   const [doc, boot, theme, cakes] = await Promise.all([
     getPage("weddings", locale),
     getBootstrap(locale),
@@ -32,7 +32,7 @@ export default async function WeddingsPage({ params }: Props) {
   const picture = boot.categories.find((c) => c.slug === "wedding-cakes")?.image ?? null;
   return (
     <>
-      <PageHead locale={locale} title={pickText(doc?.title, locale) || m.nav.weddings} intro={pickText(doc?.intro, locale)} picture={picture} />
+      <PageHead locale={locale} title={pickText(doc?.title, locale) || m.nav.weddings} intro={pickText(doc?.intro, locale)} picture={picture} className="page-head-tall" />
       {doc?.blocks.length ? (
         <div className="wrap content-body">
           <PageBlocks blocks={doc.blocks} locale={locale} />

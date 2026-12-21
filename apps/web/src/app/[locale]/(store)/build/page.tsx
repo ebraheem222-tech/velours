@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { isLocale, type BuilderCatalog } from "@velours/shared";
 import { CakeBuilder } from "@/components/builder/CakeBuilder";
 import { PageHead } from "@/components/catalog/PageHead";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { pageMeta } from "@/lib/seo";
 import { apiGet, getTheme } from "@/lib/server-api";
 
@@ -13,14 +13,14 @@ type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  const m = messages(locale);
+  const m = await getMessages(locale);
   return pageMeta(locale, "/build", m.builder.title, m.builder.intro);
 }
 
 export default async function BuildPage({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const m = messages(locale);
+  const m = await getMessages(locale);
   const [data, theme] = await Promise.all([
     apiGet<BuilderCatalog & { product: { id: string; slug: string } | null }>("/api/v1/builder", { locale, revalidate: 30 }),
     getTheme(locale),

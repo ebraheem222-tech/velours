@@ -104,7 +104,7 @@ export const contactSchema = z.object({
   subject: z.string().trim().min(2).max(120),
   message: z.string().trim().min(10, "Tell us a little more").max(3000),
   /** Honeypot: real people leave it empty. */
-  website: z.string().max(0).optional().default(""),
+  website: z.string().max(500).optional().default(""),
 });
 
 export const inquirySchema = z.object({
@@ -117,13 +117,13 @@ export const inquirySchema = z.object({
   budget: z.string().trim().max(60).optional().default(""),
   venue: z.string().trim().max(160).optional().default(""),
   message: z.string().trim().min(10, "Tell us about the event").max(3000),
-  website: z.string().max(0).optional().default(""),
+  website: z.string().max(500).optional().default(""),
 });
 
 export const newsletterSchema = z.object({
   email: emailSchema,
   locale: localeSchema.default("ar"),
-  website: z.string().max(0).optional().default(""),
+  website: z.string().max(500).optional().default(""),
 });
 
 export const reviewSchema = z.object({

@@ -3,6 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { addressSchema, isLocale, loginSchema, localeSchema, nameSchema, passwordSchema, phoneSchema, registerSchema } from "@velours/shared";
 import type { Services } from "../../lib/context";
+import { shieldOf } from "../../lib/shield";
 import { hashPassword, hmac, randomToken, sha256, verifyPassword } from "../../lib/crypto";
 import { badRequest, conflict, HttpError, notFound } from "../../lib/errors";
 import { idParams, ok, pageQuery, paginate, route } from "../../lib/http";
@@ -104,7 +105,11 @@ export function accountRoutes(svc: Services) {
   );
 
   route(r, svc, { method: "post", path: "/api/v1/auth/login", summary: "Sign in", tags: ["Account"], limit: "login", body: loginSchema }, async ({ req, res, body }) => {
-    const user = await checkLogin(svc, body.email, body.password, "CUSTOMER");
+    const user = await checkLogin(svc, body.email, body.password, "CUSTOMER").catch(async (err: unknown) => {
+      // Many wrong passwords from one address, across accounts too, is somebody guessing.
+      await shieldOf(svc).strike(req, "login_failed", { email: body.email });
+      throw err;
+    });
     await db.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null, lastLoginAt: svc.now() } });
     if (req.ctx.customerSessionId) await endSession(svc, req, res, "CUSTOMER");
     await createSession(svc, req, res, user.id, "CUSTOMER");

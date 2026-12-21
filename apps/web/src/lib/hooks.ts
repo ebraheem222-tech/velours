@@ -5,7 +5,7 @@ import { api, ApiError } from "./client-api";
 import { errorText } from "./fmt";
 import { useStore } from "./store-context";
 import { useUi } from "./ui-store";
-import type { Cart, Me, ProductCard } from "./types";
+import type { Cart, Me, ProductCard, ProductRef } from "./types";
 
 /** The bag. `initial` is the bag the server already read for this page, so it shows at once. */
 export function useCart(initial?: Cart) {
@@ -60,7 +60,7 @@ export function useToggleWish() {
   const { m } = useStore();
   const ui = useUi();
   return useMutation({
-    mutationFn: async ({ product, saved }: { product: ProductCard; saved: boolean }) => {
+    mutationFn: async ({ product, saved }: { product: ProductRef; saved: boolean }) => {
       if (saved) await api(`/wishlist/${product.id}`, { method: "DELETE" });
       else await api("/wishlist", { method: "POST", body: { productId: product.id } });
       return { product, saved };
@@ -68,9 +68,11 @@ export function useToggleWish() {
     onMutate: async ({ product, saved }) => {
       await qc.cancelQueries({ queryKey: ["wishlist"] });
       const prev = qc.getQueryData<ProductCard[]>(["wishlist"]);
-      qc.setQueryData<ProductCard[]>(["wishlist"], (list = []) => (saved ? list.filter((p) => p.id !== product.id) : [product, ...list]));
+      if (saved) qc.setQueryData<ProductCard[]>(["wishlist"], (list = []) => list.filter((p) => p.id !== product.id));
       return { prev };
     },
+    // Waited for, so the button stays pressed until the list itself includes the product.
+    onSuccess: (_d, { saved }) => (saved ? undefined : qc.invalidateQueries({ queryKey: ["wishlist"] })),
     onError: (e, _v, ctx) => {
       if (ctx?.prev) qc.setQueryData(["wishlist"], ctx.prev);
       ui.toast({ text: errorText(m, e instanceof ApiError ? e.code : undefined), tone: "error" });

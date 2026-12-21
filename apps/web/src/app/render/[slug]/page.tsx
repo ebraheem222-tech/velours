@@ -19,6 +19,10 @@ export default async function RenderPage({ params, searchParams }: Props) {
       height={Math.min(2400, Number(q.h) || 1200)}
       azimuth={q.az ? Number(q.az) : undefined}
       elevation={q.el ? Number(q.el) : undefined}
+      wide={q.wide ? Number(q.wide) : undefined}
+      front={q.front ? Number(q.front) : undefined}
+      zoom={q.zoom ? Number(q.zoom) : undefined}
+      samples={Math.max(0, Math.min(8192, Number(q.trace) || 0))}
       background={q.bg && /^[0-9a-fA-F]{6}$/.test(q.bg) ? `#${q.bg}` : q.bg === "theme" ? "theme" : undefined}
     />
   );

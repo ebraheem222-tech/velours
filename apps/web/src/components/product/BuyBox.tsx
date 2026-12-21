@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { fmt } from "@/lib/fmt";
 import { leadText } from "@/lib/format";
 import { useAddToCart } from "@/lib/hooks";
+import { setInscription as showOnCake } from "@/lib/inscription";
 import { useStore } from "@/lib/store-context";
 import type { ProductDetail } from "@/lib/types";
 import { IconMinus, IconPlus } from "../Icons";
@@ -24,6 +25,12 @@ export function BuyBox({ product, compact }: { product: ProductDetail; compact?:
     Object.fromEntries(product.optionGroups.filter((g) => g.required && g.kind === "SINGLE" && g.options[0]).map((g) => [g.key, [g.options[0]!.id]])),
   );
   const [inscription, setInscription] = useState("");
+  // The picture of the cake shows the message as it is typed (Gallery); the quick view has no picture for it.
+  useEffect(() => {
+    if (compact) return;
+    showOnCake(product.id, inscription.trim());
+  }, [compact, product.id, inscription]);
+  useEffect(() => () => showOnCake(product.id, ""), [product.id]);
   const [quantity, setQuantity] = useState(1);
   const [buyNow, setBuyNow] = useState(false);
   // On phones a bar with the price and the button stays at the bottom once the main button scrolls away.
@@ -84,7 +91,7 @@ export function BuyBox({ product, compact }: { product: ProductDetail; compact?:
             {product.variants.map((v) => (
               <label key={v.id} className="choice justify-between">
                 <input type="radio" name={`${id}-size`} value={v.id} checked={variantId === v.id} disabled={!v.inStock} onChange={() => setVariantId(v.id)} />
-                <span className="text-[0.95rem]">{text(v.name)}</span>
+                <span className="text-md">{text(v.name)}</span>
                 <span className="num small muted">{money(v.priceMinor)}</span>
               </label>
             ))}
@@ -116,7 +123,7 @@ export function BuyBox({ product, compact }: { product: ProductDetail; compact?:
                     }
                   />
                   {o.color ? <span className="swatch" style={{ background: o.color }} /> : null}
-                  <span className="text-[0.95rem]">{text(o.name)}</span>
+                  <span className="text-md">{text(o.name)}</span>
                   {o.priceMinor > 0 ? <span className="num small muted">+{money(o.priceMinor)}</span> : null}
                 </label>
               );

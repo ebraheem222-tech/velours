@@ -17,23 +17,65 @@
   --radius-media: var(--r-media);
   --shadow-card: var(--shadow-card);
   --ease-theme: var(--ease);
+  /* Small sizes follow the text typeface's real size (--fit-text) and never fall below the
+     smallest size that reads well in the visitor's script (--fs-min, larger for Arabic). */
+  --text-xs: max(var(--fs-min), calc(0.8rem * var(--fit-text)));
+  --text-xs--line-height: var(--lh-small);
+  --text-sm: max(var(--fs-min), calc(0.875rem * var(--fit-text)));
+  --text-sm--line-height: var(--lh-small);
+  --text-md: max(var(--fs-min), calc(0.95rem * var(--fit-text)));
+  --text-md--line-height: var(--lh-text);
+  --text-lg: calc(1.125rem * var(--fit-text));
+  --text-lg--line-height: var(--lh-text);
+  --text-xl: calc(1.25rem * var(--fit-text));
+  --text-2xl: calc(1.5rem * var(--fit-display));
+  --text-3xl: calc(1.875rem * var(--fit-display));
 }
 
 @custom-variant hover (&:hover);
 
+/* The shekel sign alone, from the device's own typeface. In the web typefaces it lives in a file of
+   rare letters (some 27 KB) that nothing else on the page needs. */
+@font-face {
+  font-family: "Velours Shekel";
+  src: local("Roboto"), local("Roboto Regular"), local("Arial"), local("ArialMT"), local("Helvetica Neue"), local("Segoe UI");
+  unicode-range: U+20AA;
+}
+
+/* Gradients between colours made with color-mix are blended in another colour space unless told not
+   to. Browsers draw those with a program of their own, and preparing it holds the page up for up to
+   50 ms the first time one scrolls into view. `var(--in)` after a gradient's direction avoids it. */
 :root {
-  --t-0: 1rem;
+  --in: ;
+}
+@supports (background: linear-gradient(in srgb, red, blue)) {
+  :root {
+    --in: in srgb;
+  }
+}
+:root {
+  --t-0: calc(1rem * var(--fit-display));
   --t-1: calc(var(--t-0) * var(--scale));
   --t-2: calc(var(--t-1) * var(--scale));
   --t-3: calc(var(--t-2) * var(--scale));
   --t-4: calc(var(--t-3) * var(--scale));
   --t-5: calc(var(--t-4) * var(--scale));
+  --fs-min: 0px;
+  --lh-small: 1.5;
+  --lh-text: 1.6;
   --gutter: clamp(1.25rem, 4vw, 3.5rem);
   --header-h: 4.5rem;
   color-scheme: light;
 }
 [data-mode="dark"] {
   color-scheme: dark;
+}
+/* Arabic letters carry dots and marks above and below the line: they need more height, and small
+   text needs to be larger than its Latin equivalent to read as easily. */
+:root:lang(ar) {
+  --fs-min: 0.9375rem;
+  --lh-small: 1.7;
+  --lh-text: 1.85;
 }
 
 html {
@@ -47,11 +89,8 @@ html {
 }
 body {
   min-height: 100dvh;
-  line-height: 1.6;
-  font-size: 1rem;
-}
-:lang(ar) body {
-  line-height: 1.8;
+  line-height: var(--lh-text);
+  font-size: calc(1rem * var(--fit-text));
 }
 ::selection {
   background: var(--c-accent);
@@ -71,6 +110,10 @@ video {
   display: block;
   max-width: 100%;
 }
+/* The store's own pictures (components/Art.tsx): the wrapper that offers AVIF takes no room of its own. */
+picture.art {
+  display: contents;
+}
 
 /* ——— Type ——— */
 .display {
@@ -81,22 +124,32 @@ video {
   text-wrap: balance;
 }
 .t-hero {
-  font-size: clamp(2.6rem, 7.2vw, 7.25rem);
+  font-size: calc(clamp(2.6rem, 7.2vw, 7.25rem) * var(--fit-hero));
 }
 .t-1 {
-  font-size: clamp(2.1rem, 4.6vw, var(--t-4));
+  font-size: calc(clamp(2.1rem, 4.6vw, 1rem * var(--scale) * var(--scale) * var(--scale) * var(--scale)) * var(--fit-display));
 }
 .t-2 {
-  font-size: clamp(1.6rem, 3vw, var(--t-3));
+  font-size: calc(clamp(1.6rem, 3vw, 1rem * var(--scale) * var(--scale) * var(--scale)) * var(--fit-display));
 }
 .t-3 {
-  font-size: clamp(1.3rem, 2vw, var(--t-2));
+  font-size: calc(clamp(1.3rem, 2vw, 1rem * var(--scale) * var(--scale)) * var(--fit-display));
 }
 .t-4 {
   font-size: var(--t-1);
 }
+/* Arabic letters have a smaller body than Latin capitals: section titles start larger on phones. */
+:lang(ar) .t-1 {
+  font-size: calc(clamp(2.35rem, 4.6vw, 1rem * var(--scale) * var(--scale) * var(--scale) * var(--scale)) * var(--fit-display));
+}
+:lang(ar) .t-2 {
+  font-size: calc(clamp(1.85rem, 3vw, 1rem * var(--scale) * var(--scale) * var(--scale)) * var(--fit-display));
+}
+:lang(ar) .t-3 {
+  font-size: calc(clamp(1.45rem, 2vw, 1rem * var(--scale) * var(--scale)) * var(--fit-display));
+}
 .lede {
-  font-size: clamp(1.05rem, 1.4vw, 1.25rem);
+  font-size: calc(clamp(1.05rem, 1.4vw, 1.25rem) * var(--fit-text));
   color: var(--c-ink-muted);
   max-width: 38rem;
   text-wrap: pretty;
@@ -109,7 +162,7 @@ video {
   margin-top: 1em;
 }
 .small {
-  font-size: 0.875rem;
+  font-size: max(var(--fs-min), calc(0.875rem * var(--fit-text)));
 }
 .muted {
   color: var(--c-ink-muted);
@@ -144,7 +197,7 @@ video {
   padding: 0.7rem 1.6rem;
   border-radius: var(--r-control);
   font-weight: 500;
-  font-size: 0.975rem;
+  font-size: max(var(--fs-min), calc(0.975rem * var(--fit-text)));
   line-height: 1.2;
   white-space: nowrap;
   transition:
@@ -206,7 +259,7 @@ video {
 .btn-sm {
   min-height: 2.4rem;
   padding: 0.45rem 1rem;
-  font-size: 0.875rem;
+  font-size: max(var(--fs-min), calc(0.875rem * var(--fit-text)));
 }
 .btn-block {
   width: 100%;
@@ -241,7 +294,7 @@ video {
 }
 .field > label,
 .label {
-  font-size: 0.875rem;
+  font-size: max(var(--fs-min), calc(0.875rem * var(--fit-text)));
   font-weight: 500;
 }
 .input,
@@ -263,6 +316,21 @@ video {
 }
 [data-button="pill"] .textarea {
   border-radius: 1.25rem;
+}
+/* The same menu in every browser: Safari's own has corners and a grey ground of its own. */
+.select {
+  appearance: none;
+  padding-inline-end: 2.4rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23666' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.9rem center;
+  background-size: 0.8rem;
+}
+[dir="rtl"] .select {
+  background-position: left 0.9rem center;
+}
+[data-mode="dark"] .select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23ddd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
 }
 .textarea {
   min-height: 7rem;
@@ -287,7 +355,7 @@ video {
 }
 .field-error {
   color: #b3261e;
-  font-size: 0.85rem;
+  font-size: max(var(--fs-min), calc(0.85rem * var(--fit-text)));
 }
 [data-mode="dark"] .field-error {
   color: #ffb4a9;
@@ -361,7 +429,7 @@ video {
   align-items: center;
   gap: 0.35rem;
   padding: 0.15rem 0.6rem;
-  font-size: 0.75rem;
+  font-size: max(calc(var(--fs-min) * 0.9), calc(0.75rem * var(--fit-text)));
   line-height: 1.4;
   border-radius: 999px;
   border: 1px solid var(--c-line);
@@ -378,7 +446,7 @@ video {
   background: color-mix(in oklab, var(--c-surface-alt) 55%, transparent);
   padding: 0.85rem 1rem;
   border-radius: 0 var(--r-control) var(--r-control) 0;
-  font-size: 0.925rem;
+  font-size: max(var(--fs-min), calc(0.925rem * var(--fit-text)));
 }
 [dir="rtl"] .notice {
   border-radius: var(--r-control) 0 0 var(--r-control);

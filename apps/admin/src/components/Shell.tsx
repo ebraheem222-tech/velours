@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNo
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { LOCALES, type Locale } from "@velours/shared";
 import { common } from "@/i18n/common";
+import { securityT } from "@/i18n/security";
 import { api, ApiError, confirmBus, onSignedOut } from "@/lib/api";
 import { useJoin, useLocale, useT } from "@/lib/locale";
 import { Spinner, StaffProvider, useErrorText, type Staff } from "./ui";
@@ -47,7 +48,11 @@ const NAV: { group: keyof (typeof common)["en"]["nav"]; items: NavItem[] }[] = [
   },
   {
     group: "website",
-    items: [{ href: "/content", label: "content", perm: "content.edit" }],
+    items: [
+      { href: "/content", label: "content", perm: "content.edit" },
+      { href: "/scenes", label: "scenes", perm: "content.edit" },
+      { href: "/content/words", label: "words", perm: "content.edit" },
+    ],
   },
   {
     group: "settings",
@@ -64,7 +69,8 @@ const LANG_LABEL: Record<Locale, string> = { ar: "العربية", he: "עברי
 
 export function Shell({ children }: { children: ReactNode }) {
   const qc = useQueryClient();
-  const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ staff: Staff | null }>("/admin/auth/me"), staleTime: 60_000 });
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<{ staff: Staff | null; twoStepRequired?: boolean }>("/admin/auth/me"), staleTime: 60_000 });
+  const path = usePathname();
   useEffect(() => onSignedOut(() => qc.setQueryData(["me"], { staff: null })), [qc]);
   if (me.isLoading) {
     return (
@@ -77,9 +83,27 @@ export function Shell({ children }: { children: ReactNode }) {
   if (!staff) return <Login />;
   return (
     <StaffProvider value={staff}>
-      <Frame staff={staff}>{children}</Frame>
+      <Frame staff={staff}>{me.data?.twoStepRequired && path !== "/me" ? <TwoStepGate /> : children}</Frame>
       <ConfirmPassword />
     </StaffProvider>
+  );
+}
+
+/** The owner requires two-step sign-in: until it is set up, the admin shows only the way to do it. */
+function TwoStepGate() {
+  const t = useT(securityT);
+  return (
+    <section className="sheet sheet-pad mx-auto mt-10 grid max-w-xl gap-3 text-center" role="alert">
+      <h1 className="m-0" style={{ fontSize: "1.3rem" }}>
+        {t.gateTitle}
+      </h1>
+      <p className="muted m-0">{t.gateText}</p>
+      <div>
+        <Link href="/me" className="btn btn-primary">
+          {t.gateButton}
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -103,8 +127,12 @@ function Frame({ staff, children }: { staff: Staff; children: ReactNode }) {
       qc.setQueryData(["me"], { staff: null });
     },
   });
-  const current = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
-  const here = NAV.flatMap((g) => g.items).find((i) => current(i.href));
+  const under = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
+  // The most specific entry wins: /content/words is "Store wording", not "Pages and homepage".
+  const here = NAV.flatMap((g) => g.items)
+    .filter((i) => under(i.href))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+  const current = (href: string) => here?.href === href;
   return (
     <div className="shell">
       <nav className="side" data-open={open} aria-label={c.nav.menu}>

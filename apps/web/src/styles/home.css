@@ -22,10 +22,16 @@
 .hero-title {
   max-width: 14ch;
 }
+/* On a phone the Arabic headline has the whole width to itself, so it can be as large as the Latin one. */
+@media (max-width: 1023px) {
+  :lang(ar) .hero-title.t-hero {
+    font-size: calc(clamp(2.4rem, 10.6vw, 5rem) * var(--fit-display));
+  }
+}
 @media (min-width: 1024px) {
   /* Sized by the screen's height too, so the buttons stay above the fold on laptops. */
   .hero-title.t-hero {
-    font-size: clamp(2.5rem, min(7vw, 10.5svh), 7.25rem);
+    font-size: calc(clamp(2.5rem, min(7vw, 10.5svh), 7.25rem) * var(--fit-hero));
   }
 }
 .hero-sub {
@@ -144,7 +150,7 @@
     display: contents;
   }
   [data-composition="vitrine"] .hero-title.t-hero {
-    font-size: clamp(2.5rem, min(5vw, 9svh), 6rem);
+    font-size: calc(clamp(2.5rem, min(5vw, 9svh), 6rem) * var(--fit-hero));
   }
   [data-composition="vitrine"] .hero-cake {
     grid-column: 2;
@@ -186,7 +192,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
   [data-composition="composition"] .hero-title.t-hero {
-    font-size: clamp(3rem, min(7.6vw, 11.5svh), 8.5rem);
+    font-size: calc(clamp(3rem, min(7.6vw, 11.5svh), 8.5rem) * var(--fit-hero));
     max-width: 12ch;
     position: relative;
     z-index: 1;
@@ -223,7 +229,7 @@
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   }
   [data-composition="garden"] .hero-title.t-hero {
-    font-size: clamp(2.5rem, min(5.6vw, 9.5svh), 6.5rem);
+    font-size: calc(clamp(2.5rem, min(5.6vw, 9.5svh), 6.5rem) * var(--fit-hero));
   }
   [data-composition="garden"] .hero-visual {
     order: -1;
@@ -256,7 +262,7 @@
   }
   [data-composition="procession"] .hero-title.t-hero {
     max-width: 18ch;
-    font-size: clamp(2.4rem, min(5vw, 8svh), 5.6rem);
+    font-size: calc(clamp(2.4rem, min(5vw, 8svh), 5.6rem) * var(--fit-hero));
   }
   [data-composition="procession"] .hero-actions {
     justify-content: center;
@@ -528,7 +534,7 @@
 }
 .flavour-name {
   font-family: var(--ff-display);
-  font-size: 1.2rem;
+  font-size: max(var(--fs-min), calc(1.2rem * var(--fit-text)));
   line-height: 1.25;
 }
 .flavour-note {
@@ -588,11 +594,13 @@
   border-radius: var(--r-media);
   background: var(--base);
   color: var(--light);
+  /* Near white on dark flavours, near black on pale ones, so every name can be read. */
+  color: oklch(from var(--base) clamp(0.22, (0.66 - l) * 1000, 0.99) 0.02 h);
   align-content: end;
 }
 [data-layout="swatches"] .flavour-note {
   color: inherit;
-  opacity: 0.85;
+  opacity: 0.92;
 }
 [data-layout="swatches"] .flavour-chip {
   display: none;
@@ -736,7 +744,7 @@
   }
 }
 .atelier-body {
-  font-size: clamp(1.35rem, 2.4vw, 2.1rem);
+  font-size: calc(clamp(1.35rem, 2.4vw, 2.1rem) * var(--fit-display));
   line-height: 1.35;
   max-width: 34ch;
   text-wrap: pretty;
@@ -815,6 +823,8 @@
   height: 100%;
 }
 .story-live {
+  /* Ingredients drift past the edge of the picture: fade them instead of cutting them. */
+  mask-image: linear-gradient(90deg, transparent, #000 7% 93%, transparent);
   opacity: 0;
   transition: opacity 0.8s var(--ease);
 }

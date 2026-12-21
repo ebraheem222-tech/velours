@@ -8,7 +8,7 @@
   padding: 0.5rem 1rem;
   background: #1d4ed8;
   color: #fff;
-  font-size: 0.85rem;
+  font-size: max(var(--fs-min), calc(0.85rem * var(--fit-text)));
 }
 .utility-bar {
   background: var(--c-ink);
@@ -58,7 +58,7 @@
 }
 .wordmark {
   grid-area: word;
-  font-size: clamp(1.45rem, 2.2vw, 1.9rem);
+  font-size: calc(clamp(1.45rem, 2.2vw, 1.9rem) * var(--fit-display));
   line-height: 1;
   white-space: nowrap;
 }
@@ -101,7 +101,7 @@
   }
   [data-theme="parisian"] .wordmark,
   [data-theme="royal"] .wordmark {
-    font-size: clamp(1.8rem, 3vw, 2.5rem);
+    font-size: calc(clamp(1.8rem, 3vw, 2.5rem) * var(--fit-display));
   }
   [data-theme="artisan"] .header-nav {
     justify-self: start;
@@ -109,7 +109,7 @@
 }
 .nav-link {
   position: relative;
-  font-size: 0.95rem;
+  font-size: max(var(--fs-min), calc(0.95rem * var(--fit-text)));
   padding-block: 0.4rem;
 }
 .nav-link::after {
@@ -162,7 +162,7 @@
 .mega-link {
   display: block;
   padding-block: 0.35rem;
-  font-size: 0.95rem;
+  font-size: max(var(--fs-min), calc(0.95rem * var(--fit-text)));
 }
 .mega-link:hover {
   text-decoration: underline;
@@ -326,7 +326,7 @@
   background: var(--c-ink);
   color: var(--c-ground);
   border-radius: var(--r-control);
-  font-size: 0.925rem;
+  font-size: max(var(--fs-min), calc(0.925rem * var(--fit-text)));
   animation: vl-sheet-in 0.35s var(--ease);
 }
 .toast-error {
@@ -353,6 +353,8 @@
   position: relative;
 }
 .card .wish-btn {
+  /* Stronger than .icon-btn's own position, which would leave the button under the card. */
+  position: absolute;
   background: color-mix(in oklab, var(--c-surface) 80%, transparent);
   opacity: 0;
   transition: opacity 0.25s;
@@ -369,30 +371,6 @@
 }
 .card .media {
   isolation: isolate;
-}
-.card-art,
-.card-art-hover {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  transition:
-    opacity 0.6s var(--ease),
-    transform 1.2s var(--ease);
-}
-.card-art-hover {
-  opacity: 0;
-}
-@media (hover: hover) {
-  .card:hover .card-art-hover {
-    opacity: 1;
-  }
-  .card:hover .card-art:has(+ .card-art-hover) {
-    opacity: 0;
-  }
-  .card:hover .card-art {
-    transform: scale(1.035);
-  }
 }
 .card-link:focus-visible {
   outline-offset: 6px;
@@ -483,7 +461,7 @@
 }
 .card-magazine .card-dek {
   font-family: var(--ff-display);
-  font-size: 1.05rem;
+  font-size: max(var(--fs-min), calc(1.05rem * var(--fit-text)));
   color: var(--c-ink-muted);
 }
 :lang(en) .card-magazine .card-dek {
@@ -514,6 +492,15 @@
 .product-grid > .card-horizontal {
   grid-column: 1 / -1;
 }
+.product-grid > li {
+  display: grid;
+}
+/* A stage with words on it needs the full width of a phone. */
+@media (max-width: 559px) {
+  .product-grid:has(.card-cinematic) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .rail {
   display: grid;
   grid-auto-flow: column;
@@ -535,7 +522,7 @@ body:has(.home) .footer-newsletter {
 
 /* The layer legend: a slice's layers named top to bottom. */
 .legend-title {
-  font-size: 0.875rem;
+  font-size: max(var(--fs-min), calc(0.875rem * var(--fit-text)));
   color: var(--c-ink-muted);
   margin-bottom: 0.75rem;
 }
@@ -548,7 +535,7 @@ body:has(.home) .footer-newsletter {
   grid-template-columns: 0.9rem 1fr auto;
   align-items: center;
   gap: 0.75rem;
-  font-size: 0.95rem;
+  font-size: max(var(--fs-min), calc(0.95rem * var(--fit-text)));
 }
 .legend-swatch {
   width: 0.9rem;
@@ -561,7 +548,76 @@ body:has(.home) .footer-newsletter {
 }
 .legend-mm {
   color: var(--c-ink-muted);
-  font-size: 0.8rem;
+  font-size: max(var(--fs-min), calc(0.8rem * var(--fit-text)));
+}
+
+/* ——— Layers named beside a cut cake ——— */
+.callouts {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  margin: 0;
+  pointer-events: none;
+}
+.callouts svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.callouts path {
+  fill: none;
+  stroke: var(--callout, var(--c-ink));
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.55;
+}
+.callouts circle {
+  fill: #fff;
+  stroke: var(--c-accent);
+  stroke-width: 0.45;
+}
+[data-mode="dark"] .callouts circle {
+  stroke: #cb3a6c;
+}
+.callouts li {
+  position: absolute;
+  inset-inline-start: calc(100% + 5.5%);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  color: var(--callout, var(--c-ink));
+  font-size: max(var(--fs-min), calc(1rem * var(--fit-text)));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .callouts path {
+    /* In screen pixels, longer than any of the lines. */
+    stroke-dasharray: 420;
+    animation: co-draw 0.8s cubic-bezier(0.5, 0, 0.2, 1) calc(var(--co-wait, 0.2s) + var(--i) * 0.09s) both;
+  }
+  .callouts circle {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: co-dot 0.5s cubic-bezier(0.34, 1.6, 0.5, 1) calc(var(--co-wait, 0.2s) + var(--i) * 0.09s) both;
+  }
+  .callouts li {
+    animation: vl-fade 0.6s var(--ease) calc(var(--co-wait, 0.2s) + 0.5s + var(--i) * 0.09s) both;
+  }
+}
+@keyframes co-draw {
+  from {
+    stroke-dashoffset: 420;
+  }
+}
+@keyframes co-dot {
+  from {
+    transform: scale(0);
+  }
+}
+.callouts .mm {
+  opacity: 0.7;
+  margin-inline-start: 0.5rem;
+  font-size: 0.85em;
 }
 
 /* ——— Reviews ——— */
@@ -576,7 +632,7 @@ body:has(.home) .footer-newsletter {
 }
 .review-body {
   font-family: var(--ff-display);
-  font-size: 1.2rem;
+  font-size: max(var(--fs-min), calc(1.2rem * var(--fit-text)));
   line-height: 1.45;
 }
 .stars {

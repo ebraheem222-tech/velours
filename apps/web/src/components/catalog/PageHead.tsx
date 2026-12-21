@@ -51,19 +51,35 @@ export function PageHead({
   );
 }
 
-/** Every category as a quiet row of links, so shoppers can move sideways through the shop. */
-export function CategoryStrip({ categories, current, allHref, allLabel }: { categories: { slug: string; label: string; href: string }[]; current?: string; allHref: string; allLabel: string }) {
+/** Every category with its picture in one row, so shoppers can move sideways through the shop. */
+export function CategoryStrip({ categories, current, allHref, allLabel, locale }: { categories: { slug: string; label: string; href: string; image?: Media | null }[]; current?: string; allHref: string; allLabel: string; locale: Locale }) {
+  const pictures = categories.some((c) => c.image);
   return (
-    <nav className="category-strip wrap" aria-label={allLabel}>
+    <nav className="category-strip wrap" aria-label={allLabel} data-pictures={pictures ? "true" : undefined}>
       <ul className="scrollbar-none">
         <li>
           <Link href={allHref} aria-current={!current ? "page" : undefined}>
+            {pictures ? (
+              <span className="category-round category-all" aria-hidden="true">
+                {categories
+                  .filter((c) => c.image)
+                  .slice(0, 3)
+                  .map((c) => (
+                    <Picture key={c.slug} media={c.image!} locale={locale} alt="" sizes="48px" fit="contain" />
+                  ))}
+              </span>
+            ) : null}
             {allLabel}
           </Link>
         </li>
         {categories.map((c) => (
           <li key={c.slug}>
             <Link href={c.href} aria-current={current === c.slug ? "page" : undefined}>
+              {pictures ? (
+                <span className="category-round" aria-hidden="true">
+                  {c.image ? <Picture media={c.image} locale={locale} alt="" sizes="112px" fit="contain" /> : null}
+                </span>
+              ) : null}
               {c.label}
             </Link>
           </li>

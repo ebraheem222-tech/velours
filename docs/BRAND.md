@@ -8,7 +8,7 @@ source the storefront uses; change them there (or as overrides in the admin), no
 
 - **The cake is the hero.** Layout, colour and motion exist to show what the bakery makes.
   Pictures are large and calm; text is short.
-- **One theatrical moment per page.** The homepage's 3D cake or the builder's preview carries the
+- **One theatrical moment per page.** The homepage's curtain and cake or the builder's preview carries the
   drama; everything around it stays quiet. Motion answers the visitor (opening, adding to the bag,
   changing a choice) rather than decorating.
 - **Three languages as equals.** Arabic and Hebrew read right to left with their own typefaces,
@@ -20,10 +20,87 @@ source the storefront uses; change them there (or as overrides in the admin), no
 
 ## Themes
 
-Six themes, chosen in Admin › Pages and homepage › Theme. A theme is a complete direction: colours,
+Eight themes, chosen in Admin › Pages and homepage › Theme. A theme is a complete direction: colours,
 typefaces for each script, the homepage hero, which product card style each section uses, section
 layouts, texture, ornament, button shape, motion and the 3D lighting. The merchant may override
 its colours and typefaces; the rest stays together.
+
+Rose Velours and Rose Noir are one design in light and dark. Whichever the merchant publishes, the
+visitor can change to the other with the sun and moon button in the header; the choice is kept in a
+cookie, and pages arrive from the server already in the right colours.
+
+### Rose Velours (`rose`, light)
+
+Sugar-icing pink and black cherry. Satin curtains open on the cake like a stage, and glaze pours in each flavour's colour.
+
+| Role | Colour |
+| --- | --- |
+| Page background | `#FDE8ED` |
+| Panels and cards | `#FFF6F8` |
+| Raised panels | `#F9CBD7` |
+| Text | `#3F0A1F` |
+| Secondary text | `#7B3350` |
+| Rules and borders | `#F1BACA` |
+| Buttons and links | `#AE1450` |
+| Text on buttons | `#FFF6F8` |
+| Badges and alerts | `#D94A78` |
+
+| Script | Headings | Text |
+| --- | --- | --- |
+| Latin | Yeseva One | Figtree |
+| Arabic | El Messiri | Readex Pro |
+| Hebrew | Frank Ruhl Libre | IBM Plex Sans Hebrew |
+
+Heading scale 1.414, weight 400 (Arabic 600). Hero: theatre. Product cards: glaze in lists, for featured and bestsellers, gift for gifts, cinematic for seasonal. Collections: loges; flavours: drops. Texture: none; ornament: none; buttons: pill; entrance: curtain; particles: motes.
+
+#### The idea behind the Rose themes
+
+*Velours* is velvet, and velvet means the theatre. The homepage opens like one: a satin curtain
+parts on the cake, standing on a glazed podium in two beams of light. That is the one large idea;
+two smaller ones support it and nothing else is added:
+
+- **Poured glaze.** It runs off the stage, down the product cards in each cake's own flavour
+  colour, and along the list of flavours.
+- **Loges.** Collections are small arched boxes with their own curtains.
+
+Two other directions were considered and set aside: a page built only on poured glaze (too little
+structure for a shop) and a pink patisserie box (charming for gifts, narrow for weddings).
+
+The curtain is live cloth (`components/motion/cloth.ts`, WebGL): it opens when the page does, stirs
+when the visitor scrolls and gives way to the pointer. Its colours are the `--cloth-*` and `--cord-*`
+values in `styles/rose.css`. Still satin takes its place without WebGL or with reduced motion.
+
+"How a cake is made" is a film on the same stage (`three/Film.tsx`): ingredients, melted chocolate,
+layers, glaze and decoration, and a slice that is served. Scrolling plays it, forwards and back, on
+phones too.
+
+The still satin is drawn by `scripts/draw-drapes.mjs` (`npm run assets:drapes`), about 36 KB per
+colour. After changing the Rose colours in the admin, the cloth keeps its original pink: change
+`CLOTHS` in that script and run it again.
+
+### Rose Noir (`roseNoir`, dark)
+
+The same stage after dark: black cherry velvet, pink light, and the cake under the beam.
+
+| Role | Colour |
+| --- | --- |
+| Page background | `#1F0712` |
+| Panels and cards | `#2D0C1B` |
+| Raised panels | `#451529` |
+| Text | `#FFE6ED` |
+| Secondary text | `#E0A9BB` |
+| Rules and borders | `#5A2239` |
+| Buttons and links | `#FF9DB8` |
+| Text on buttons | `#2B0614` |
+| Badges and alerts | `#FF6F98` |
+
+| Script | Headings | Text |
+| --- | --- | --- |
+| Latin | Yeseva One | Figtree |
+| Arabic | El Messiri | Readex Pro |
+| Hebrew | Frank Ruhl Libre | IBM Plex Sans Hebrew |
+
+Heading scale 1.414, weight 400 (Arabic 600). Hero: theatre. Product cards: glaze in lists, for featured and bestsellers, gift for gifts, cinematic for seasonal. Collections: loges; flavours: drops. Texture: grain; ornament: none; buttons: pill; entrance: curtain; particles: motes.
 
 ### Chocolat Noir (`noir`, dark)
 
@@ -182,6 +259,8 @@ passes, and `packages/shared/src/themes-contrast.test.ts` fails the build if a c
 | Pistachio Garden | 11.2:1 | 5.7:1 | 12.4:1 | 6.6:1 | 5.4:1 |
 | Royal Celebration | 14.2:1 | 7.4:1 | 15.6:1 | 10.6:1 | 9.7:1 |
 | Modern Artisan | 10.4:1 | 5.8:1 | 11.6:1 | 6.9:1 | 5.0:1 |
+| Rose Velours | 14.1:1 | 7.4:1 | 15.5:1 | 6.6:1 | 5.9:1 |
+| Rose Noir | 16.2:1 | 9.6:1 | 15.1:1 | 9.5:1 | 9.8:1 |
 
 When overriding a theme's colours in the admin, keep these ratios: check the pair in any WCAG
 contrast checker before publishing.
@@ -194,23 +273,69 @@ contrast checker before publishing.
 - Headings follow the theme's modular scale. English headings may be letter-spaced as the theme
   sets; **Arabic and Hebrew are never letter-spaced**, which would break joined letters and
   readability.
+- **Arabic sizes are corrected per typeface.** Arabic faces differ widely in how large they look at
+  the same setting (Lateef draws at about 60% of Readex Pro). `ARABIC_FIT` in
+  `apps/web/src/lib/theme-css.ts` brings them to one apparent size, so any typeface chosen in the
+  admin stays readable. Small Arabic text never falls below 15 px (13.5 px for tags).
 - Sentence case everywhere: headings, buttons and labels. No capitals-only labels.
 - Prices follow each language's own convention: ₪240 in English, 240 ₪ in Arabic and Hebrew,
   always with Western digits. Agorot appear only when an amount has them.
 
 ## Product cards
 
-Ten card styles, each suited to a different section: `editorial`, `floating`, `cinematic`,
-`fullbleed`, `minimal`, `ingredient`, `horizontal`, `interactive`, `gift` and `magazine`. Each
-theme assigns them to its sections (tables above), so a theme reads consistently from the
+Eleven card styles, each suited to a different section: `editorial`, `floating`, `cinematic`,
+`fullbleed`, `minimal`, `ingredient`, `horizontal`, `interactive`, `gift`, `magazine` and `glaze`.
+Each theme assigns them to its sections (tables above), so a theme reads consistently from the
 homepage to the shop.
+
+One card at a time comes alive: the one the pointer rests on, the one the keyboard reaches or, on
+phones, the one in the middle of the screen. A pointer that only passes by sets nothing off. First
+glaze in the flavour's colour runs down behind the cake, then a round cake is cut: a slice slides
+out and is taken away, and the layers are seen. Leaving closes it quickly, before the next one
+opens. At rest a card is quiet: the cake on a plate in a light tone of its own flavour. The cut uses
+the store's own pairs of pictures (whole and cross-section from the same camera). Products with the bakery's own photographs turn from the first picture to the
+second instead, so give layered cakes a cross-section as their second picture. Names and prices
+never move.
 
 ## Motion
 
 - Easing, duration, stagger and the entrance style come from the theme (`motion` in each theme).
-- The 3D hero and scroll effects run only on larger screens, after the page has loaded. Phones,
-  and every visitor whose device asks for reduced motion, see still pictures; nothing is lost but
-  the movement.
+- The hero shows a picture and keeps it. When the page is idle, its missing slice comes back and is
+  cut out again; pressing the cake repeats it. The layers are named beside the cake, each joined to
+  its name by a line (`LayerCallouts`), as on the product page and by the signature cake.
+- Live 3D runs in the scroll story and in the cake builder. In the Rose themes the story is a film
+  that fills the screen, on phones too; in the others it is a small stage, on larger screens only.
+- The film is drawn the way fast games are. Each pixel's movement between two pictures (dx, dy) is
+  known from its depth and the camera (`three/darkroom.ts`). With it the scene is drawn small and
+  completed over several pictures; it is drawn in eight steps spread over as many beats of the screen
+  as the device needs; and every picture on the screen is made from the last finished one, moved to
+  where the camera is at that moment (`three/Projector.tsx`). So the camera moves at the screen's
+  full rate on a laptop too; only what moves in the scene is renewed less often there.
+- Before the film starts, everything it will show is prepared in the background, hidden things too
+  (`three/prepare.ts`): a graphics driver needs up to a tenth of a second for each new material, and
+  the page stood still meanwhile. On computers this happens while the visitor is still at the top.
+- Browsers also prepare a program for each new kind of gradient, rounded edge or shadow they paint.
+  Once the top of the page is quiet, a faint copy of each section is painted, a few parts at a time
+  (`components/motion/Primer.tsx`), so that this does not happen while scrolling. Gradients between
+  colours made with `color-mix` take `var(--in)` after their direction: without it they are blended
+  in another colour space, which costs a program of its own.
+- The bakery's own videos (`components/scene/`) can take the place of the 3D film, stand behind the
+  opening scene or fill cinematic scenes between sections. They load a screen ahead, appear over
+  their poster once they have a picture (never a black frame), start silent, pause off screen and
+  have a pause button. Words over a video sit on a veil the bakery sets. A video that follows the
+  scrolling moves towards the page's position a little every beat and asks for a new frame only
+  when the last one is on screen, so a slow seek never piles up.
+- A scene can also be a film of pictures (scroll frames, `components/scene/FramesPlayer.tsx`), drawn
+  on a canvas: fetched coarse to fine (the first and last, then every 16th, 8th…) so it can be
+  scrolled at once, the phone size on small screens, and between two frames the next is laid over
+  the last in proportion, so it moves at the screen's full rate with a few dozen pictures.
+- The homepage is sent with its first screen only; the other sections are drawn on the server and
+  fetched three at a time two screens before the visitor reaches them (`home/LazySection.tsx`).
+- Nothing moves where nobody sees it: the hero, its curtain and the film stop off screen.
+- Scroll effects, cards and page changes are CSS that moves only position and opacity,
+  so they stay smooth on phones. Browsers without scroll-driven animation show everything in place.
+- Pressing a card carries its cake across to the product page.
+- Visitors whose device asks for reduced motion get none of it; nothing is lost but the movement.
 - Never animate prices, totals, form errors or anything a customer must read in a hurry.
 
 ## Pictures
@@ -219,6 +344,9 @@ homepage to the shop.
   theme's mood; transparent or plain backgrounds work in every theme. At least 2000 px on the long
   side; the store makes the smaller sizes.
 - **Cross-sections** for layered cakes: the cut face lit from the side, so the layers read.
+- The store's own drawings (demo products, flavours' ingredients, the podium) share one studio:
+  a large soft light from the back left, a fill from the right, a white dome. Photographs lit the
+  same way sit well beside them.
 - Use only photographs the bakery made or has a licence for, never pictures from other bakeries
   (see [ASSETS.md](ASSETS.md)).
 - Every picture gets a description (alternative text) saying what is in it: "Chocolate mirror

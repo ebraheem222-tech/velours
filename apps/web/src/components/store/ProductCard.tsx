@@ -1,11 +1,15 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { FLAVOUR_BY_KEY, formatMoney, isFlavour, pickText, type CardStyle, type Locale } from "@velours/shared";
 import type { Messages } from "@/lib/messages";
 import { fmt } from "@/lib/fmt";
-import type { Media, ProductCard as Card } from "@/lib/types";
+import { sliceStyle } from "@/lib/slice";
+import type { Media, ProductCard as Card, ProductRef } from "@/lib/types";
 import { CakeIllustration, LayerStrip } from "../CakeIllustration";
+import { Pour } from "../motion/Scenery";
 import { Picture } from "../Picture";
 import { QuickAddButton, WishButton } from "./CardActions";
+import { CardLink } from "./CardLink";
 
 type M = Pick<Messages, "common" | "product">;
 
@@ -28,7 +32,7 @@ export function PriceTag({ product, locale, m, className }: { product: Card; loc
     <span className={`num whitespace-nowrap ${className ?? ""}`}>
       {product.hasRange ? fmt(m.common.from, { price: money(now) }) : money(now)}
       {was && was > now ? (
-        <s className="ms-2 opacity-60" aria-label={money(was)}>
+        <s className="ms-2 opacity-75" aria-label={money(was)}>
           {money(was)}
         </s>
       ) : null}
@@ -66,15 +70,26 @@ export function ProductArt({
   );
 }
 
-function ArtWithHover({ product, locale, priority, sizes, swap = true }: { product: Card; locale: Locale; priority?: boolean; sizes?: string; swap?: boolean }) {
+/**
+ * The product's picture, and what happens when its card is active: the store's own cakes are cut in
+ * place (a piece slides out and shows the layers); other pairs of pictures turn from one to the other.
+ */
+export function ArtWithHover({ product, locale, priority, sizes }: { product: Card; locale: Locale; priority?: boolean; sizes?: string }) {
+  const cut = sliceStyle(product);
   return (
-    <>
-      <ProductArt product={product} locale={locale} priority={priority} sizes={sizes} className="card-art" />
-      {swap && product.hoverImage ? (
-        <Picture media={product.hoverImage} locale={locale} sizes={sizes} className="card-art-hover" alt="" />
-      ) : null}
-    </>
+    <span className={`art ${cut ? "art-cut" : product.hoverImage ? "art-turn" : ""}`} style={cut ?? undefined} data-morph="">
+      {product.hoverImage ? <Picture media={product.hoverImage} locale={locale} sizes={sizes} className="art-inside" alt="" /> : null}
+      <ProductArt product={product} locale={locale} priority={priority} sizes={sizes} className="art-whole" />
+    </span>
   );
+}
+
+/** The colours of the product's first flavour, for glaze that matches the cake. */
+export function flavourColours(product: Pick<Card, "flavours">): CSSProperties | undefined {
+  const f = product.flavours.find(isFlavour);
+  if (!f) return undefined;
+  const { deep, base, light } = FLAVOUR_BY_KEY[f].palette;
+  return { ["--fl-deep" as string]: deep, ["--fl-base" as string]: base, ["--fl-light" as string]: light };
 }
 
 function Flags({ product, m }: { product: Card; m: M }) {
@@ -87,14 +102,15 @@ export function ProductCard({ product, locale, m, variant, priority, sizes, clas
   const href = product.type === "CUSTOM_CAKE" ? `/${locale}/build` : `/${locale}/p/${product.slug}`;
   const name = pickText(product.name, locale);
   const subtitle = pickText(product.subtitle, locale);
+  const ref: ProductRef = { id: product.id, slug: product.slug, type: product.type, name: product.name, available: product.available };
   const s = sizes ?? "(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 50vw";
   const cls = `card card-${variant} group ${className ?? ""}`;
 
   switch (variant) {
     case "floating":
       return (
-        <article className={cls}>
-          <Link href={href} className="card-link block text-center">
+        <article className={cls} data-card="" data-tilt="">
+          <CardLink href={href} className="card-link block text-center">
             <div className="card-stage">
               <div className="media cutout aspect-square">
                 <ArtWithHover product={product} locale={locale} priority={priority} sizes={s} />
@@ -103,15 +119,15 @@ export function ProductCard({ product, locale, m, variant, priority, sizes, clas
             <h3 className="display t-4 mt-3">{name}</h3>
             <p className="small muted mt-1 line-clamp-1">{subtitle}</p>
             <PriceTag product={product} locale={locale} m={m} className="mt-2 block text-sm" />
-          </Link>
-          <WishButton product={product} className="absolute end-2 top-2" />
+          </CardLink>
+          <WishButton product={ref} className="absolute end-2 top-2" />
         </article>
       );
 
     case "cinematic":
       return (
-        <article className={cls}>
-          <Link href={href} className="card-link block">
+        <article className={cls} data-card="" data-tilt="">
+          <CardLink href={href} className="card-link block">
             <div className="card-spot relative aspect-[4/5] overflow-hidden">
               <div className="media cutout absolute inset-[6%_6%_22%]">
                 <ArtWithHover product={product} locale={locale} priority={priority} sizes={s} />
@@ -124,15 +140,15 @@ export function ProductCard({ product, locale, m, variant, priority, sizes, clas
                 </div>
               </div>
             </div>
-          </Link>
-          <WishButton product={product} className="absolute end-3 top-3" />
+          </CardLink>
+          <WishButton product={ref} className="absolute end-3 top-3" />
         </article>
       );
 
     case "fullbleed":
       return (
-        <article className={cls}>
-          <Link href={href} className="card-link block">
+        <article className={cls} data-card="" data-tilt="">
+          <CardLink href={href} className="card-link block">
             <div className="media relative aspect-[3/4]">
               <ArtWithHover product={product} locale={locale} priority={priority} sizes={s} />
               <div className="card-scrim absolute inset-x-0 bottom-0 p-5 pt-16">
@@ -140,31 +156,31 @@ export function ProductCard({ product, locale, m, variant, priority, sizes, clas
                 <PriceTag product={product} locale={locale} m={m} className="mt-1 block text-sm" />
               </div>
             </div>
-          </Link>
-          <WishButton product={product} className="absolute end-3 top-3" />
+          </CardLink>
+          <WishButton product={ref} className="absolute end-3 top-3" />
         </article>
       );
 
     case "minimal":
       return (
-        <article className={cls}>
-          <Link href={href} className="card-link block">
+        <article className={cls} data-card="" data-tilt="">
+          <CardLink href={href} className="card-link block">
             <div className="media aspect-square">
               <ArtWithHover product={product} locale={locale} priority={priority} sizes={s} />
             </div>
             <div className="mt-3 flex items-baseline justify-between gap-3 border-t border-line pt-3">
-              <h3 className="text-[0.95rem] font-medium">{name}</h3>
+              <h3 className="text-md font-medium">{name}</h3>
               <PriceTag product={product} locale={locale} m={m} className="text-sm muted" />
             </div>
-          </Link>
-          <WishButton product={product} className="absolute end-2 top-2" />
+          </CardLink>
+          <WishButton product={ref} className="absolute end-2 top-2" />
         </article>
       );
 
     case "ingredient":
       return (
-        <article className={cls}>
-          <Link href={href} className="card-link flex gap-3">
+        <article className={cls} data-card="" data-tilt="">
+          <CardLink href={href} className="card-link flex gap-3">
             {product.anatomy ? <LayerStrip anatomy={product.anatomy} className="w-2 shrink-0 rounded-full" /> : null}
             <div className="min-w-0 flex-1">
               <div className="media aspect-[4/5]">
@@ -181,14 +197,14 @@ export function ProductCard({ product, locale, m, variant, priority, sizes, clas
               </ul>
               <PriceTag product={product} locale={locale} m={m} className="mt-2 block text-sm" />
             </div>
-          </Link>
-          <WishButton product={product} className="absolute end-2 top-2" />
+          </CardLink>
+          <WishButton product={ref} className="absolute end-2 top-2" />
         </article>
       );
 
     case "horizontal":
       return (
-        <article className={cls}>
+        <article className={cls} data-card="" data-tilt="">
           <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center gap-5 sm:gap-8">
             <Link href={href} className="media aspect-square" tabIndex={-1} aria-hidden="true">
               <ArtWithHover product={product} locale={locale} priority={priority} sizes="(min-width: 768px) 20vw, 40vw" />
@@ -196,32 +212,32 @@ export function ProductCard({ product, locale, m, variant, priority, sizes, clas
             <div>
               <Flags product={product} m={m} />
               <h3 className="display t-3 mt-1">
-                <Link href={href} className="card-link">
+                <CardLink href={href} className="card-link">
                   {name}
-                </Link>
+                </CardLink>
               </h3>
-              <p className="muted mt-2 line-clamp-2 text-[0.95rem]">{subtitle}</p>
+              <p className="muted mt-2 line-clamp-2 text-md">{subtitle}</p>
               {product.sizes.length > 1 ? (
                 <p className="small muted mt-2">{product.sizes.map((z) => pickText(z.name, locale).split(/[,،]/)[0]).join(" / ")}</p>
               ) : null}
               <div className="mt-4 flex flex-wrap items-center gap-4">
                 <PriceTag product={product} locale={locale} m={m} />
-                <QuickAddButton product={product} label={m.common.quickView} />
+                <QuickAddButton product={ref} label={m.common.quickView} />
               </div>
             </div>
           </div>
-          <WishButton product={product} className="absolute end-0 top-0" />
+          <WishButton product={ref} className="absolute end-0 top-0" />
         </article>
       );
 
     case "interactive":
       return (
-        <article className={cls}>
-          <Link href={href} className="card-link block">
+        <article className={cls} data-card="" data-tilt="">
+          <CardLink href={href} className="card-link block">
             <div className="media card-flip aspect-[4/5]">
               <ArtWithHover product={product} locale={locale} priority={priority} sizes={s} />
             </div>
-          </Link>
+          </CardLink>
           <div className="mt-3 flex items-start justify-between gap-3">
             <div className="min-w-0">
               <h3 className="display t-4">
@@ -229,16 +245,16 @@ export function ProductCard({ product, locale, m, variant, priority, sizes, clas
               </h3>
               <PriceTag product={product} locale={locale} m={m} className="small muted mt-1 block" />
             </div>
-            {product.type !== "CUSTOM_CAKE" ? <QuickAddButton product={product} label={m.common.quickView} compact /> : null}
+            {product.type !== "CUSTOM_CAKE" ? <QuickAddButton product={ref} label={m.common.quickView} compact /> : null}
           </div>
-          <WishButton product={product} className="absolute end-2 top-2" />
+          <WishButton product={ref} className="absolute end-2 top-2" />
         </article>
       );
 
     case "gift":
       return (
-        <article className={cls}>
-          <Link href={href} className="card-link block">
+        <article className={cls} data-card="" data-tilt="">
+          <CardLink href={href} className="card-link block">
             <div className="card-box relative">
               <div className="media aspect-square">
                 <ArtWithHover product={product} locale={locale} priority={priority} sizes={s} />
@@ -250,31 +266,59 @@ export function ProductCard({ product, locale, m, variant, priority, sizes, clas
               <p className="small muted mt-1 line-clamp-1">{subtitle}</p>
               <PriceTag product={product} locale={locale} m={m} className="mt-2 block text-sm" />
             </div>
-          </Link>
-          <WishButton product={product} className="absolute end-2 top-2" />
+          </CardLink>
+          <WishButton product={ref} className="absolute end-2 top-2" />
+        </article>
+      );
+
+    case "glaze":
+      return (
+        <article className={cls} style={flavourColours(product)} data-card="" data-tilt="">
+          <CardLink href={href} className="card-link block">
+            <div className="gz-stage">
+              <div className="gz-plate">
+                <Pour mirrored={product.slug.length % 2 === 0} />
+              </div>
+              <div className="gz-cake">
+                <ArtWithHover product={product} locale={locale} priority={priority} sizes={s} />
+              </div>
+            </div>
+            <div className="gz-text">
+              <h3 className="display t-4">{name}</h3>
+              <p className="small muted mt-1 line-clamp-1">{subtitle}</p>
+              <p className="gz-buy mt-2">
+                <PriceTag product={product} locale={locale} m={m} className="gz-price" />
+                <Flags product={product} m={m} />
+              </p>
+            </div>
+          </CardLink>
+          <WishButton product={ref} className="absolute end-3 top-3" />
+          <span className="gz-add">
+            <QuickAddButton product={ref} label={m.common.quickView} compact />
+          </span>
         </article>
       );
 
     case "magazine":
       return (
-        <article className={cls}>
-          <Link href={href} className="card-link block">
+        <article className={cls} data-card="" data-tilt="">
+          <CardLink href={href} className="card-link block">
             <div className="media aspect-[4/5]">
               <ArtWithHover product={product} locale={locale} priority={priority} sizes={s} />
             </div>
             <h3 className="card-headline display t-2">{name}</h3>
             <p className="card-dek mt-2 line-clamp-2">{subtitle}</p>
             <PriceTag product={product} locale={locale} m={m} className="mt-3 block text-sm" />
-          </Link>
-          <WishButton product={product} className="absolute end-2 top-2" />
+          </CardLink>
+          <WishButton product={ref} className="absolute end-2 top-2" />
         </article>
       );
 
     case "editorial":
     default:
       return (
-        <article className={cls}>
-          <Link href={href} className="card-link block">
+        <article className={cls} data-card="" data-tilt="">
+          <CardLink href={href} className="card-link block">
             <div className="media aspect-[4/5]">
               <ArtWithHover product={product} locale={locale} priority={priority} sizes={s} />
             </div>
@@ -286,8 +330,8 @@ export function ProductCard({ product, locale, m, variant, priority, sizes, clas
             <div className="mt-2">
               <Flags product={product} m={m} />
             </div>
-          </Link>
-          <WishButton product={product} className="absolute end-2 top-2" />
+          </CardLink>
+          <WishButton product={ref} className="absolute end-2 top-2" />
         </article>
       );
   }

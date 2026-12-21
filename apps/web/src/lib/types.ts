@@ -12,6 +12,8 @@ export interface Media {
   blur: string | null;
   transparent: boolean;
   sources: { type: string; srcSet: string }[];
+  /** Videos only. */
+  mime?: string;
 }
 
 export interface Category {
@@ -50,6 +52,17 @@ export interface ProductCard {
   image: Media | null;
   hoverImage: Media | null;
   isDemo: boolean;
+}
+
+/** What the small buttons on a card need to know. Kept short: it travels with every card. */
+export type ProductRef = Pick<ProductCard, "id" | "slug" | "type" | "name" | "available">;
+
+/** What the drawn cakes need to know of a product: this travels to the browser, the rest stays. */
+export type CakeSubject = Pick<ProductCard, "id" | "slug" | "name" | "category" | "flavours" | "anatomy" | "image" | "hoverImage">;
+
+export function cakeSubject(p: ProductCard): CakeSubject {
+  const { id, slug, name, category, flavours, anatomy, image, hoverImage } = p;
+  return { id, slug, name, category, flavours, anatomy, image, hoverImage };
 }
 
 export interface ProductDetail extends ProductCard {
@@ -100,7 +113,7 @@ export interface Review {
   body: string;
   isDemo: boolean;
   createdAt: string;
-  product?: { slug: string; name: LocalizedText };
+  product?: { slug: string; name: LocalizedText; image?: Media | null };
 }
 
 export interface Bootstrap {
@@ -112,12 +125,24 @@ export interface Bootstrap {
   tax: { enabled: boolean; ratePercent: number; pricesIncludeTax: boolean; label: LocalizedText };
   checkout: { deliveryEnabled: boolean; pickupEnabled: boolean; guestCheckout: boolean };
   categories: Category[];
+  /** The bakery's own wording of interface texts, in this page's language: { "common.addToBag": "…" }. */
+  words?: Record<string, string>;
+}
+
+/** A scroll scene: a film as pictures, every frame's address in order (computer and phone sizes). */
+export interface SceneFrames {
+  id: string;
+  width: number;
+  height: number;
+  urls: string[];
+  small: string[];
 }
 
 export type HomeSectionData = HomeSection & {
   featured?: ProductCard | null;
   poster?: Media | null;
   video?: Media | null;
+  frames?: SceneFrames | null;
   collections?: Collection[];
   collection?: { slug: string; name: LocalizedText } | null;
   products?: ProductCard[];

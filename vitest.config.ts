@@ -15,6 +15,15 @@ export default defineConfig({
       },
       {
         test: {
+          // The storefront's own logic that needs no browser (the graphics engine in src/graphics).
+          name: "web",
+          root: "apps/web",
+          include: ["src/**/*.test.ts"],
+          environment: "node",
+        },
+      },
+      {
+        test: {
           name: "api",
           root: "apps/api",
           include: ["test/**/*.test.ts"],

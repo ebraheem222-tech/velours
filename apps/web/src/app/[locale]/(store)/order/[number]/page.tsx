@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { isLocale, pickText } from "@velours/shared";
 import { OrderView } from "@/components/order/OrderView";
 import { fmt } from "@/lib/fmt";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { apiFind, apiGet } from "@/lib/server-api";
 import type { CheckoutOptions, PublicOrder } from "@/lib/types";
 
@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const { locale, number } = await params;
   const robots = { index: false, follow: false };
   if (!isLocale(locale)) return { robots };
-  return { title: fmt(messages(locale).order.number, { number }), robots };
+  return { title: fmt((await getMessages(locale)).order.number, { number }), robots };
 }
 
 /** Where the payment page sends the customer back to, paid or not. */
@@ -22,7 +22,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const { locale, number } = await params;
   if (!isLocale(locale)) notFound();
   const sp = await searchParams;
-  const m = messages(locale);
+  const m = await getMessages(locale);
   const [order, options] = await Promise.all([
     apiFind<PublicOrder>(`/api/v1/orders/${encodeURIComponent(number)}`, { locale, session: true, query: { t: sp.t } }),
     apiGet<CheckoutOptions>("/api/v1/checkout/options", { locale, revalidate: 60 }),

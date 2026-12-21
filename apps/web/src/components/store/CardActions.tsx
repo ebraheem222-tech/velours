@@ -3,14 +3,15 @@
 import { useStore } from "@/lib/store-context";
 import { useToggleWish, useWishlist } from "@/lib/hooks";
 import { useUi } from "@/lib/ui-store";
-import type { ProductCard } from "@/lib/types";
+import type { ProductRef } from "@/lib/types";
 import { IconHeart, IconPlus } from "../Icons";
 
-export function WishButton({ product, className }: { product: ProductCard; className?: string }) {
+export function WishButton({ product, className }: { product: ProductRef; className?: string }) {
   const { m, text } = useStore();
   const { data } = useWishlist();
   const toggle = useToggleWish();
-  const saved = Boolean(data?.some((p) => p.id === product.id));
+  // Answers at once: while a change is on its way, the button already shows it.
+  const saved = toggle.isPending ? !toggle.variables.saved : Boolean(data?.some((p) => p.id === product.id));
   if (product.type === "CUSTOM_CAKE") return null;
   return (
     <button
@@ -25,7 +26,7 @@ export function WishButton({ product, className }: { product: ProductCard; class
   );
 }
 
-export function QuickAddButton({ product, label, compact }: { product: ProductCard; label: string; compact?: boolean }) {
+export function QuickAddButton({ product, label, compact }: { product: ProductRef; label: string; compact?: boolean }) {
   const set = useUi((s) => s.set);
   const { text } = useStore();
   if (!product.available || product.type === "CUSTOM_CAKE") return null;

@@ -135,6 +135,7 @@ const CARD_STYLE_NAMES: Record<string, LocalizedText> = {
   interactive: { en: "Interactive", ar: "تفاعلي", he: "אינטראקטיבי" },
   gift: { en: "Gift", ar: "هدية", he: "מתנה" },
   magazine: { en: "Magazine", ar: "مجلة", he: "מגזין" },
+  glaze: { en: "Poured glaze", ar: "تغطية منسكبة", he: "ציפוי נשפך" },
 };
 const SHAPES = ["round", "square", "heart", "dome", "loaf", "ring", "tart", "piece"] as const;
 const SHAPE_NAMES: Record<string, LocalizedText> = {

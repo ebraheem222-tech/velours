@@ -986,3 +986,51 @@ model IdempotencyRecord {
 
   @@index([expiresAt])
 }
+
+/// A film cut into pictures, played by the visitor's scrolling (a "scroll scene"). The bakery edits
+/// the frames one by one in the admin: removes, reorders, replaces, adds.
+model FrameSet {
+  id           String   @id @default(cuid())
+  name         String   @default("")
+  width        Int
+  height       Int
+  /// Frames in order: [{ id, key, small, bytes }]. "small" is the phone version.
+  frames       Json
+  uploadedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// An address (or a range, in CIDR form) kept away from the whole store: added by staff, or by the
+/// API itself after repeated attacks from it.
+model IpBan {
+  id          String    @id @default(cuid())
+  ip          String
+  reason      String
+  auto        Boolean   @default(false)
+  /// Requests refused since the ban started.
+  hits        Int       @default(0)
+  expiresAt   DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+
+  @@index([ip])
+  @@index([expiresAt])
+}
+
+/// Something worth a look on the security page: failed and new-device sign-ins, probes for known
+/// weak spots, flooding, forged requests, bots caught by a form's hidden field, bans.
+model SecurityEvent {
+  id        String   @id @default(cuid())
+  kind      String
+  ip        String?
+  userId    String?
+  email     String?
+  path      String?
+  detail    String?
+  createdAt DateTime @default(now())
+
+  @@index([kind, createdAt])
+  @@index([ip, createdAt])
+  @@index([createdAt])
+}

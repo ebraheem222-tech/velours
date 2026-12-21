@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { formatMoney, isLocale } from "@velours/shared";
 import { SandboxPay } from "@/components/order/SandboxPay";
 import { fmt } from "@/lib/fmt";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { apiFind } from "@/lib/server-api";
 
 type Props = { params: Promise<{ locale: string; paymentId: string }> };
@@ -15,7 +15,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default async function SandboxPayPage({ params }: Props) {
   const { locale, paymentId } = await params;
   if (!isLocale(locale)) notFound();
-  const m = messages(locale);
+  const m = await getMessages(locale);
   const p = await apiFind<SandboxPayment>(`/api/v1/payments/sandbox/${encodeURIComponent(paymentId)}`, { locale, session: true });
   return (
     <div className="wrap grid min-h-[60vh] place-items-center py-16">

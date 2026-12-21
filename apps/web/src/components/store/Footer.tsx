@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { CardLink as Link } from "./CardLink";
 import { pickText, type Locale } from "@velours/shared";
 import type { Messages } from "@/lib/messages";
 import { fmt } from "@/lib/fmt";
@@ -48,7 +48,7 @@ export function Footer({ boot, locale, m }: { boot: Bootstrap; locale: Locale; m
           {cols.map(([title, links]) => (
             <nav key={title} aria-label={title}>
               <h2 className="small muted mb-3">{title}</h2>
-              <ul className="grid gap-2 text-[0.95rem]">
+              <ul className="grid gap-2 text-md">
                 {links.map(([p, label]) => (
                   <li key={p}>
                     <Link href={h(p)} className="hover:underline">
@@ -61,7 +61,7 @@ export function Footer({ boot, locale, m }: { boot: Bootstrap; locale: Locale; m
           ))}
         </div>
       </div>
-      <div className="wrap flex flex-wrap justify-between gap-4 border-t border-line py-6 text-[0.8rem] muted">
+      <div className="wrap flex flex-wrap justify-between gap-4 border-t border-line py-6 text-xs muted">
         <p>{fmt(m.footer.rights, { year: new Date().getFullYear(), store: name })}</p>
         <p>{pickText(boot.site.footerNote, locale)}</p>
         <p>{m.footer.payments}</p>

@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LocalizedText } from "@velours/shared";
 import { catalog } from "@/i18n/catalog";
+import { scenesT } from "@/i18n/scenes";
 import { common } from "@/i18n/common";
 import { api } from "@/lib/api";
 import { useT, useText } from "@/lib/locale";
@@ -30,9 +31,13 @@ export function Thumb({ media, size = 72, className }: { media: Media | null | u
     // A plain <img>: admin pictures are already resized by the API, and some are private.
     return <img src={media.url} alt={text(media.alt ?? {})} width={size} height={size} loading="lazy" className={className} style={{ ...box, objectFit: "cover" }} />;
   }
+  if (media.kind === "VIDEO") {
+    // Its own first moments: "#t" asks the browser for the frame half a second in.
+    return <video src={`${media.url}#t=0.5`} muted playsInline preload="metadata" aria-hidden="true" width={size} height={size} className={`thumb-video ${className ?? ""}`} style={box} />;
+  }
   return (
     <span className={`tiny muted grid place-items-center ${className ?? ""}`} style={box}>
-      {media.kind === "VIDEO" ? "MP4" : "GLB"}
+      GLB
     </span>
   );
 }
@@ -68,7 +73,7 @@ export function UploadButton({ onDone, accept, multiple = true, label }: { onDon
         type="file"
         hidden
         multiple={multiple}
-        accept={accept ?? "image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,.glb,model/gltf-binary"}
+        accept={accept ?? "image/jpeg,image/png,image/webp,image/avif,video/mp4,video/quicktime,video/webm,video/x-matroska,.mov,.m4v,.mkv,.glb,model/gltf-binary"}
         onChange={(e) => {
           const files = [...(e.target.files ?? [])];
           e.target.value = "";
@@ -92,6 +97,7 @@ export function UploadButton({ onDone, accept, multiple = true, label }: { onDon
 /** Library browser for choosing pictures, with upload. */
 export function MediaPicker({ kind = "IMAGE", onPick, onClose, picked = [] }: { kind?: Media["kind"]; onPick: (m: Media) => void; onClose: () => void; picked?: string[] }) {
   const t = useT(catalog);
+  const v = useT(scenesT);
   const text = useText();
   const [page, setPage] = useState(1);
   const q = useQuery({
@@ -100,7 +106,7 @@ export function MediaPicker({ kind = "IMAGE", onPick, onClose, picked = [] }: { 
     placeholderData: keepPreviousData,
   });
   return (
-    <Drawer title={t.addPicture} onClose={onClose} wide footer={<UploadButton onDone={(m) => m.forEach(onPick)} />}>
+    <Drawer title={kind === "VIDEO" ? v.videoLibrary : t.addPicture} onClose={onClose} wide footer={<UploadButton onDone={(m) => m.forEach(onPick)} accept={kind === "VIDEO" ? "video/mp4,video/quicktime,video/webm,video/x-matroska,.mov,.m4v,.mkv" : undefined} />}>
       <p className="hint m-0">{t.uploadHint}</p>
       {q.isLoading ? (
         <Spinner />

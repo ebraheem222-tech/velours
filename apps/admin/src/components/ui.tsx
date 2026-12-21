@@ -47,7 +47,11 @@ export function useErrorText() {
   return (e: unknown): string => {
     if (!(e instanceof ApiError)) return c.errors.network;
     if (e.code === "wrong_password") return c.errors.wrongPassword;
-    if (e.status === 403) return e.message && e.code !== "forbidden" ? e.message : c.errors.forbidden;
+    // The server words its refusals in English: known ones are said in the admin's language.
+    if (e.code === "csrf") return c.errors.otherSite;
+    if (e.code === "confirm_password") return c.errors.confirmPassword;
+    if (e.code === "two_step_required" || e.code === "admin_ip" || e.code === "blocked") return c.errors.upload[e.code] ?? c.errors.forbidden;
+    if (e.status === 403) return c.errors.forbidden;
     if (e.status === 404) return c.errors.notFound;
     if (e.status === 429) return c.errors.rateLimited;
     if (e.code === "validation" || e.code === "invalid_input") return c.errors.invalid;

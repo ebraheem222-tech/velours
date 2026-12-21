@@ -25,6 +25,8 @@ export async function api<T>(
     headers,
     body: init.form ?? (init.body !== undefined ? JSON.stringify(init.body) : undefined),
     credentials: "same-origin",
+    // Someone who adds a cake and leaves the page at once must still find it in the bag.
+    keepalive: init.method !== undefined && init.method !== "GET" && !init.form && JSON.stringify(init.body ?? "").length < 30_000,
   });
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => null)) as (T & { error?: never }) | { error: { code: string; message: string; details?: { path: string; message: string }[] } } | null;
@@ -36,5 +38,18 @@ export async function api<T>(
 }
 
 export function newIdempotencyKey(): string {
-  return crypto.randomUUID();
+  // randomUUID exists only on https and localhost; a phone trying the store by its network address
+  // has neither.
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Goes to a payment page or back to the store. A store that runs on a computer gives its own pages
+ * the address "localhost", which on a phone means the phone itself: such links stay on the address
+ * the visitor is using.
+ */
+export function goTo(address: string) {
+  const url = new URL(address, window.location.href);
+  window.location.assign(url.hostname === "localhost" ? `${url.pathname}${url.search}${url.hash}` : address);
 }

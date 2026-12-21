@@ -10,6 +10,9 @@ const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   devIndicators: false,
+  // Development only: lets a phone or tablet on the same network open the store (the address is
+  // printed when it starts). Without this the page arrives but none of its scripts may run.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "169.254.*.*", ...Array.from({ length: 16 }, (_, i) => `172.${16 + i}.*.*`), "**.local"],
   transpilePackages: ["@velours/shared"],
   async rewrites() {
     return [

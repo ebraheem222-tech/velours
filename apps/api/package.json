@@ -13,6 +13,8 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx src/scripts/seed.ts",
+    "db:pictures": "tsx src/scripts/pictures.ts",
+    "assets:avif": "tsx src/scripts/art-avif.ts",
     "db:reset": "prisma migrate reset --force && tsx src/scripts/seed.ts",
     "staff": "tsx src/scripts/staff.ts",
     "openapi": "tsx src/scripts/openapi.ts"

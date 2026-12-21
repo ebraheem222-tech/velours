@@ -5,12 +5,13 @@ builder, delivery and pickup slots planned against the kitchen's capacity, and a
 the kitchen, the catalogue and the website. Arabic and Hebrew (right to left) and English; prices
 in shekels (ILS).
 
-- **Storefront** (`apps/web`, Next.js): six themes, a 3D hero and cake builder with still-picture
-  fallbacks, catalogue and search, flavour explorer, bag and checkout as a guest or with an
+- **Storefront** (`apps/web`, Next.js): eight themes (one a light and dark pair visitors
+  can switch between), a live satin curtain, a film of a cake being made and a cake builder in 3D, all with still-picture fallbacks, catalogue and search, flavour explorer, bag and checkout as a guest or with an
   account, order tracking, wishlist, weddings, events and gift pages.
 - **Admin** (`apps/admin`, Next.js, served at `/admin`): today's work, orders, kitchen sheets,
   catalogue, stock, delivery and hours, discounts and gift cards, pages with draft and publish,
-  staff roles, two-step sign-in and a security log.
+  cinematic scenes from the bakery's own videos, the wording of every button and message, staff
+  roles, two-step sign-in and a security log.
 - **API** (`apps/api`, Express 5, Prisma, PostgreSQL): one REST API for both, described in OpenAPI
   (`docs/openapi.json`). Payments go through adapters: Stripe, PayPlus, and a sandbox for testing.
 - **Shared** (`packages/shared`): schemas, prices, themes, permissions and order rules used by all three.
@@ -37,9 +38,12 @@ to use your own PostgreSQL: [docs/INSTALL.md](docs/INSTALL.md).
 | `npm run check` | Type checks, lint, and all unit and API tests |
 | `npm run test:e2e` | Browser tests in Google Chrome (starts the store if it is not running) |
 | `npm run measure` | Measures loading speed (LCP, CLS, INP) on phone and desktop |
+| `npm run bench:3d` | The graphics lab: measures the live 3D scenes (frames, triangles, graphics card time) with adaptive and fixed quality, and compares how they look |
 | `npm run db:migrate` / `npm run db:seed` | Database changes / prepare roles, settings and demo data |
 | `npm run staff -- list` | Staff accounts from the command line (reset, unlock, add) |
-| `npm run assets:render` | Draws the demo product pictures from the 3D cakes |
+| `npm run assets:render` | Draws the demo pictures from the 3D cakes |
+| `npm run db:pictures` | Puts redrawn or better-encoded demo pictures into a store that already exists |
+| `npm run assets:avif` | Makes the AVIF versions of the podium and the design's small pictures |
 | `docker compose up -d --build` | The whole store with PostgreSQL, Redis and HTTPS ([docs/DEPLOY.md](docs/DEPLOY.md)) |
 
 ## Guides
@@ -54,6 +58,7 @@ to use your own PostgreSQL: [docs/INSTALL.md](docs/INSTALL.md).
 | [API.md](docs/API.md) | How the API works; the full reference is `docs/openapi.json` |
 | [TESTING.md](docs/TESTING.md) | Automatic checks, and the measured speed and security results |
 | [ASSETS.md](docs/ASSETS.md) | Where every picture and typeface comes from, and its licence |
+| [.claude/skills](.claude/skills) | 20 graphics skills for Claude Code: how the 3D, pictures and frame budget work here, with the maths, the pitfalls and how to prove a change |
 
 ## Layout
 

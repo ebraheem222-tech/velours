@@ -6,7 +6,7 @@ import { useForm, useWatch, type FieldError, type Resolver } from "react-hook-fo
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { checkoutSchema, type CheckoutInput } from "@velours/shared";
-import { api, ApiError, newIdempotencyKey } from "@/lib/client-api";
+import { api, ApiError, newIdempotencyKey, goTo } from "@/lib/client-api";
 import { dayReason, errorText, fmt } from "@/lib/fmt";
 import { formatDay } from "@/lib/format";
 import { useCart, useMe } from "@/lib/hooks";
@@ -130,7 +130,7 @@ export function CheckoutView({ options }: { options: CheckoutOptions }) {
       const body = { ...v, address: v.fulfillment === "DELIVERY" ? v.address : undefined };
       const placed = await api<Placed>("/checkout", { method: "POST", body, idempotencyKey: key.current, locale });
       qc.removeQueries({ queryKey: ["cart"] });
-      window.location.assign(placed.redirectUrl ?? `/${locale}/order/${placed.number}?t=${placed.trackingToken}`);
+      goTo(placed.redirectUrl ?? `/${locale}/order/${placed.number}?t=${placed.trackingToken}`);
     } catch (e) {
       // A new attempt gets a new key, so a corrected form is not answered with the old error.
       key.current = newIdempotencyKey();
@@ -353,7 +353,7 @@ export function CheckoutView({ options }: { options: CheckoutOptions }) {
                     {day.slots.map((s) => (
                       <label key={s.key} className="choice" aria-disabled={!s.available}>
                         <input type="radio" value={s.key} disabled={!s.available} {...register("slot")} />
-                        <span className="text-[0.95rem]">{text(s.label)}</span>
+                        <span className="text-md">{text(s.label)}</span>
                         {!s.available ? <span className="small muted">{m.checkout.full}</span> : null}
                       </label>
                     ))}

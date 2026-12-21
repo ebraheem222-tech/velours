@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { localizedText, type LocalizedText } from "./locales";
+import type { CakeAnatomy } from "./anatomy-schema";
+import type { LocalizedText } from "./locales";
 
 /**
  * Cake anatomy: the layers a product is made of, bottom to top. The storefront draws them as the
@@ -38,23 +38,6 @@ export interface CakeLayer {
   mm: number;
   name?: LocalizedText;
 }
-
-export const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a colour like #A3243B");
-
-export const cakeLayerSchema = z.object({
-  kind: z.enum(LAYER_KINDS),
-  color: hexColor,
-  mm: z.number().min(1).max(120),
-  name: localizedText(80).optional(),
-});
-
-export const anatomySchema = z.object({
-  shape: z.enum(["round", "square", "heart", "dome", "loaf", "ring", "tart", "piece"]).default("round"),
-  layers: z.array(cakeLayerSchema).max(14),
-  coating: cakeLayerSchema.optional(),
-  toppings: z.array(z.string().max(40)).max(12).default([]),
-});
-export type CakeAnatomy = z.infer<typeof anatomySchema>;
 
 export const LAYER_NAMES: Record<LayerKind, LocalizedText> = {
   sponge: { en: "Sponge", ar: "إسفنج", he: "ספוג" },

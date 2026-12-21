@@ -4,11 +4,22 @@
 //   API         http://localhost:4050   (its OpenAPI description: /api/v1/openapi.json)
 // With no DATABASE_URL set, it starts the local development database (PGlite on port 5450),
 // or uses the one already running there.
+//
+// npm run preview: the same store and data, but with the built storefront and admin (npm run build).
+// Pages open several times faster, as they will on the live server. For showing the store to
+// others and trying it on a phone; changes to the code appear only after another build.
 import { spawn } from "node:child_process";
-import { loadLocalEnv, portInUse, root, runApps } from "./run.mjs";
+import { existsSync } from "node:fs";
+import { loadLocalEnv, networkAddresses, portInUse, root, runApps } from "./run.mjs";
 import { startLocalDatabase } from "./local-db.mjs";
 
 loadLocalEnv();
+
+const built = process.argv.includes("--built");
+if (built && !(existsSync(`${root}apps/web/.next/BUILD_ID`) && existsSync(`${root}apps/admin/.next/BUILD_ID`))) {
+  console.error('[run] the store is not built yet. Run "npm run build" first.');
+  process.exit(1);
+}
 
 let db = null;
 if (!process.env.DATABASE_URL) {
@@ -42,9 +53,10 @@ for (const args of [["run", "db:migrate:deploy"], ["run", "db:seed", "--", "--if
 runApps(
   [
     { name: "api", folder: "api", script: "dev" },
-    { name: "web", folder: "web", script: "dev" },
-    { name: "admin", folder: "admin", script: "dev" },
+    { name: "web", folder: "web", script: built ? "start" : "dev" },
+    { name: "admin", folder: "admin", script: built ? "start" : "dev" },
   ],
   { onStop: () => db?.stop() },
 );
 console.log("[run] storefront http://localhost:3050  admin http://localhost:3050/admin  API http://localhost:4050  (Ctrl+C stops everything)");
+for (const ip of networkAddresses()) console.log(`[run] on a phone on the same Wi-Fi: http://${ip}:3050`);

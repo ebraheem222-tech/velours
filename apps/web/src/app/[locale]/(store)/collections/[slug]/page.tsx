@@ -4,7 +4,7 @@ import { isLocale, pickText, type LocalizedText } from "@velours/shared";
 import { Listing } from "@/components/catalog/Listing";
 import { PageHead } from "@/components/catalog/PageHead";
 import { readListing } from "@/lib/listing";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { pageMeta } from "@/lib/seo";
 import { apiFind, getTheme } from "@/lib/server-api";
 import type { Collection } from "@/lib/types";
@@ -27,7 +27,7 @@ export default async function CollectionPage({ params, searchParams }: Props) {
   if (!isLocale(locale)) notFound();
   const [c, theme, sp] = await Promise.all([find(slug, locale), getTheme(locale), searchParams]);
   if (!c) notFound();
-  const m = messages(locale);
+  const m = await getMessages(locale);
   return (
     <>
       <PageHead locale={locale} title={pickText(c.name, locale)} intro={pickText(c.description, locale)} picture={c.image} crumbs={[{ href: `/${locale}/shop`, label: m.nav.allProducts }]} />

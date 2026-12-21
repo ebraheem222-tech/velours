@@ -54,3 +54,21 @@ export function useRich3D(minWidth = 1024): boolean {
   }, [minWidth]);
   return ok;
 }
+
+/** True once the page has loaded and gone idle, for visitors who have not asked for less motion or less data. */
+export function useSettled(): boolean {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    const nav = navigator as Navigator & { connection?: { saveData?: boolean } };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || nav.connection?.saveData) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const go = () => (timer = setTimeout(() => setOk(true), 900));
+    if (document.readyState === "complete") go();
+    else window.addEventListener("load", go, { once: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("load", go);
+    };
+  }, []);
+  return ok;
+}

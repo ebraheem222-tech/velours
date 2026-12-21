@@ -5,7 +5,7 @@ import { PageHead } from "@/components/catalog/PageHead";
 import { InquiryForm } from "@/components/content/Forms";
 import { PageBlocks } from "@/components/content/PageBlocks";
 import { ProductCard } from "@/components/store/ProductCard";
-import { messages } from "@/lib/messages";
+import { getMessages } from "@/lib/server-messages";
 import { pageMeta } from "@/lib/seo";
 import { apiGet, getBootstrap, getPage, getTheme } from "@/lib/server-api";
 import type { Paged, ProductCard as Card } from "@/lib/types";
@@ -16,13 +16,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
   const doc = await getPage("events", locale);
-  return pageMeta(locale, "/events", pickText(doc?.seo.title, locale) || pickText(doc?.title, locale) || messages(locale).nav.events, pickText(doc?.intro, locale));
+  return pageMeta(locale, "/events", pickText(doc?.seo.title, locale) || pickText(doc?.title, locale) || (await getMessages(locale)).nav.events, pickText(doc?.intro, locale));
 }
 
 export default async function EventsPage({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const m = messages(locale);
+  const m = await getMessages(locale);
   const [doc, boot, theme, packages] = await Promise.all([
     getPage("events", locale),
     getBootstrap(locale),

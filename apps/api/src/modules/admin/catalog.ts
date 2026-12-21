@@ -1,5 +1,9 @@
 import { Router } from "express";
 import multer from "multer";
+import { mkdirSync } from "node:fs";
+import { open, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { z } from "zod";
 import {
   ALLERGENS,
@@ -16,7 +20,7 @@ import { audit } from "../../lib/audit";
 import { randomToken } from "../../lib/crypto";
 import { badRequest, conflict, HttpError, notFound } from "../../lib/errors";
 import { describeRoute, idParams, ok, pageQuery, paginate, route } from "../../lib/http";
-import { processImage, sniff } from "../../lib/images";
+import { processImage, sniff, unplayableVideo } from "../../lib/images";
 import { mediaDto } from "../catalog/serialize";
 import { refreshSearchText } from "../catalog/search";
 
@@ -98,7 +102,25 @@ export const productBody = z.object({
 });
 type ProductBody = z.infer<typeof productBody>;
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024, files: 1 } });
+/** Largest video, in MB. Pictures stay at 15 MB and 3D models at 15. */
+export const VIDEO_MB = 250;
+// Uploads are written to a temporary folder as they arrive, never held whole in memory: a video can
+// be a few hundred megabytes.
+const UPLOAD_DIR = join(tmpdir(), "velours-uploads");
+mkdirSync(UPLOAD_DIR, { recursive: true });
+const upload = multer({ dest: UPLOAD_DIR, limits: { fileSize: VIDEO_MB * 1024 * 1024, files: 1, fields: 8 } });
+
+/** The first bytes of a file, to recognise what it really is. */
+async function headOf(path: string, bytes = 256) {
+  const fh = await open(path, "r");
+  try {
+    const buf = Buffer.alloc(bytes);
+    const { bytesRead } = await fh.read(buf, 0, bytes, 0);
+    return buf.subarray(0, bytesRead);
+  } finally {
+    await fh.close();
+  }
+}
 
 export function catalogAdminRoutes(svc: Services) {
   const r = Router();
@@ -631,7 +653,7 @@ export function catalogAdminRoutes(svc: Services) {
     path: "/api/v1/admin/media",
     summary: "Upload a picture, video or 3D model",
     description:
-      "Staff permission: products.edit or content.edit. Files are recognised by their contents: JPEG, PNG, WebP or AVIF pictures (15 MB; re-encoded, metadata removed, responsive sizes made), MP4 or WebM videos and GLB models (40 MB). 60 uploads per 10 minutes.",
+      "Staff permission: products.edit or content.edit. Files are recognised by their contents: JPEG, PNG, WebP or AVIF pictures (15 MB; re-encoded, metadata removed, responsive sizes made), MP4, MOV, M4V, WebM or MKV videos (250 MB; optional width and height fields give the picture size) and GLB models (15 MB). 60 uploads per 10 minutes.",
     tags: ["Admin: catalogue"],
     access: "staff",
     upload: ["file"],
@@ -644,48 +666,73 @@ export function catalogAdminRoutes(svc: Services) {
       if (!staff.permissions.has("products.edit") && !staff.permissions.has("content.edit")) throw new HttpError(403, "forbidden");
       const hit = await svc.limiter.hit(`upload:${staff.id}`, 60, 600);
       if (!hit.ok) throw new HttpError(429, "rate_limited", "Too many uploads. Try again in a few minutes.");
-      await new Promise<void>((resolve, reject) => upload.single("file")(req, res, (err: unknown) => (err ? reject(badRequest("upload_failed", "The file is too large (40 MB at most)")) : resolve())));
+      let media;
+      await new Promise<void>((resolve, reject) =>
+        upload.single("file")(req, res, (err: unknown) => (err ? reject(badRequest("upload_failed", `The file is too large (${VIDEO_MB} MB at most)`)) : resolve())),
+      );
       const file = req.file;
       if (!file) throw badRequest("no_file", "Choose a file");
-      const kind = sniff(file.buffer);
-      if (!kind) throw badRequest("file_type", "Upload JPEG, PNG, WebP or AVIF images, MP4 or WebM videos, or GLB models");
-      const alt = typeof req.body?.alt === "string" ? { en: req.body.alt.slice(0, 200) } : undefined;
-      const folder = `library/${new Date().toISOString().slice(0, 7)}`;
-      const base = `${folder}/${randomToken(10).replace(/[^a-zA-Z0-9]/g, "x")}`;
-      let media;
-      if (kind.kind === "image") {
-        if (file.size > 15 * 1024 * 1024) throw badRequest("too_large", "Images can be up to 15 MB");
-        const img = await processImage(file.buffer);
-        await svc.storage.put(`${base}.webp`, img.original, "image/webp");
-        const variants = [];
-        for (const v of img.variants) {
-          const key = `${base}-${v.width}.${v.format}`;
-          await svc.storage.put(key, v.data, `image/${v.format}`);
-          variants.push({ format: v.format, width: v.width, key, bytes: v.data.length });
+      try {
+        const head = await headOf(file.path);
+        const kind = sniff(head);
+        if (!kind && unplayableVideo(head)) throw badRequest("video_format", "Browsers cannot play this kind of video. Export it as MP4 (H.264) and upload that.");
+        if (!kind) throw badRequest("file_type", "Upload JPEG, PNG, WebP or AVIF images, MP4, MOV or WebM videos, or GLB models");
+        const alt = typeof req.body?.alt === "string" ? { en: req.body.alt.slice(0, 200) } : undefined;
+        const folder = `library/${new Date().toISOString().slice(0, 7)}`;
+        const base = `${folder}/${randomToken(10).replace(/[^a-zA-Z0-9]/g, "x")}`;
+        if (kind.kind === "image") {
+          if (file.size > 15 * 1024 * 1024) throw badRequest("too_large", "Images can be up to 15 MB");
+          const img = await processImage(await readFile(file.path));
+          await svc.storage.put(`${base}.webp`, img.original, "image/webp");
+          const variants = [];
+          for (const v of img.variants) {
+            const key = `${base}-${v.width}.${v.format}`;
+            await svc.storage.put(key, v.data, `image/${v.format}`);
+            variants.push({ format: v.format, width: v.width, key, bytes: v.data.length });
+          }
+          media = await db.media.create({
+            data: {
+              kind: "IMAGE",
+              storageKey: `${base}.webp`,
+              mime: "image/webp",
+              bytes: img.original.length,
+              width: img.width,
+              height: img.height,
+              variants: variants as never,
+              blurDataUrl: img.blurDataUrl,
+              transparent: img.transparent,
+              alt: alt as never,
+              uploadedById: staff.id,
+            },
+          });
+        } else {
+          const limit = kind.kind === "model" ? 15 : VIDEO_MB;
+          if (file.size > limit * 1024 * 1024) throw badRequest("too_large", `This kind of file can be up to ${limit} MB`);
+          const ext = kind.mime === "video/webm" ? "webm" : kind.kind === "video" ? "mp4" : "glb";
+          // The admin's browser has already opened the video and reports its picture size, which the
+          // storefront uses to keep its place before it loads. Only a sensible size is kept.
+          const dim = (v: unknown) => {
+            const n = Number(v);
+            return Number.isInteger(n) && n >= 16 && n <= 8192 ? n : null;
+          };
+          const width = kind.kind === "video" ? dim(req.body?.width) : null;
+          const height = width ? dim(req.body?.height) : null;
+          await svc.storage.putFile(`${base}.${ext}`, file.path, kind.mime);
+          media = await db.media.create({
+            data: {
+              kind: kind.kind === "video" ? "VIDEO" : "MODEL",
+              storageKey: `${base}.${ext}`,
+              mime: kind.mime,
+              bytes: file.size,
+              width: height ? width : null,
+              height,
+              alt: alt as never,
+              uploadedById: staff.id,
+            },
+          });
         }
-        media = await db.media.create({
-          data: {
-            kind: "IMAGE",
-            storageKey: `${base}.webp`,
-            mime: "image/webp",
-            bytes: img.original.length,
-            width: img.width,
-            height: img.height,
-            variants: variants as never,
-            blurDataUrl: img.blurDataUrl,
-            transparent: img.transparent,
-            alt: alt as never,
-            uploadedById: staff.id,
-          },
-        });
-      } else {
-        const limit = kind.kind === "model" ? 15 : 40;
-        if (file.size > limit * 1024 * 1024) throw badRequest("too_large", `This kind of file can be up to ${limit} MB`);
-        const ext = kind.mime === "video/webm" ? "webm" : kind.kind === "video" ? "mp4" : "glb";
-        await svc.storage.put(`${base}.${ext}`, file.buffer, kind.mime);
-        media = await db.media.create({
-          data: { kind: kind.kind === "video" ? "VIDEO" : "MODEL", storageKey: `${base}.${ext}`, mime: kind.mime, bytes: file.size, alt: alt as never, uploadedById: staff.id },
-        });
+      } finally {
+        await rm(file.path, { force: true }).catch(() => undefined);
       }
       await svc.db.auditLog.create({ data: { actorId: staff.id, action: "media.upload", entity: "Media", entityId: media.id, ip: req.ctx.ip } });
       res.status(201).json(mediaDto(svc.storage, media));
@@ -706,6 +753,11 @@ export function catalogAdminRoutes(svc: Services) {
     if (!m) throw notFound();
     const used = await db.productMedia.count({ where: { mediaId: m.id } });
     if (used > 0) throw badRequest("in_use", "Remove this file from its products first");
+    // Pages and homepage scenes keep files by id, in their published copy or their draft.
+    const docs = await db.contentDocument.findMany({ select: { published: true, draft: true } });
+    if (docs.some((d) => JSON.stringify([d.published, d.draft]).includes(`"${m.id}"`))) {
+      throw badRequest("in_use_content", "This file is shown on the website: remove it from its page or scene first");
+    }
     await db.media.delete({ where: { id: m.id } });
     const variants = (Array.isArray(m.variants) ? m.variants : []) as { key: string }[];
     for (const key of [m.storageKey, ...variants.map((v) => v.key)]) await svc.storage.remove(key, m.isPrivate).catch(() => undefined);

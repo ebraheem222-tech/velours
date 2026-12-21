@@ -10,11 +10,13 @@
   ],
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "preview": "node scripts/dev.mjs --built",
     "db:local": "node scripts/local-db.mjs",
     "db:generate": "npm run db:generate --workspace @velours/api",
     "db:migrate": "npm run db:migrate --workspace @velours/api",
     "db:migrate:deploy": "npm run db:migrate:deploy --workspace @velours/api",
     "db:seed": "npm run db:seed --workspace @velours/api --",
+    "db:pictures": "npm run db:pictures --workspace @velours/api",
     "db:reset": "npm run db:reset --workspace @velours/api",
     "build": "npm run build --workspace @velours/api && npm run build --workspace @velours/web && npm run build --workspace @velours/admin",
     "start": "node scripts/start.mjs",
@@ -24,11 +26,14 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "assets:render": "node scripts/render-assets.mjs",
+    "assets:drapes": "node scripts/draw-drapes.mjs",
+    "assets:avif": "npm run assets:avif --workspace @velours/api --",
     "staff": "npm run staff --workspace @velours/api --",
     "check": "npm run typecheck && npm run lint && npm run test",
     "test:api": "vitest run --project api",
     "test:unit": "vitest run --project shared",
     "measure": "node scripts/measure-vitals.mjs",
+    "bench:3d": "tsx scripts/bench-3d.mts",
     "postinstall": "node -e \"require('fs').existsSync('apps/api/prisma/schema.prisma') && require('child_process').execSync('npm run db:generate --workspace @velours/api', { stdio: 'inherit' })\""
   },
   "devDependencies": {

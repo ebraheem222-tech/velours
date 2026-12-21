@@ -1,10 +1,11 @@
 {
-  // Type checks the files that belong to no workspace: the browser tests and the test runners' settings.
+  // Type checks the files that belong to no workspace: the browser tests, the graphics lab and the test runners' settings.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
     "lib": ["ES2023", "DOM"],
-    "types": ["node"]
+    "types": ["node"],
+    "allowImportingTsExtensions": true
   },
-  "include": ["tests/**/*.ts", "playwright.config.ts", "vitest.config.ts"]
+  "include": ["tests/**/*.ts", "scripts/**/*.mts", "playwright.config.ts", "vitest.config.ts"]
 }

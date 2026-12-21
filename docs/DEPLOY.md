@@ -142,6 +142,10 @@ what is in the database): stop the API with `docker compose stop api web admin`,
 `docker compose exec -T postgres pg_restore -U velours -d velours --clean --if-exists < file.dump`,
 then `docker compose up -d`.
 
+After replacing the whole database, also start the storefront from a fresh container or delete
+`apps/web/.next/cache/fetch-cache`: it keeps copies of catalogue pages on disk, and the first visitor
+could otherwise be offered products of the old database that the new one refuses.
+
 Managed PostgreSQL services usually include daily backups and point-in-time restore; check that
 yours does and for how long it keeps them.
 
@@ -168,9 +172,15 @@ Things to get right on a platform:
 
 - **`TRUST_PROXY`:** set `1` only when a proxy in front **replaces** the visitor's
   `X-Forwarded-For` header (Caddy does; most platform routers append the visitor's address, which
-  also works with `1`). Rate limits use that address: with `0` behind a proxy, all visitors share
-  one limit.
+  also works with `1`). Rate limits and the shield (which shuts out attacking addresses) use that
+  address: with `0` behind a proxy, all visitors share one limit, and the shield, which never shuts
+  out private-network addresses, cannot shut anybody out. The security page warns about this.
 - **Disk:** many platforms wipe the disk on every deploy. Use `STORAGE_DRIVER=s3` there.
+- **Videos:** the admin uploads videos of up to 250 MB. A proxy in front must let a request that
+  large through (Caddy does by default; nginx needs `client_max_body_size 260m;`, and many platform
+  routers have their own limit). Uploads are written to the system's temporary folder while they
+  arrive, so keep a few hundred MB free there. Videos are sent to visitors in byte ranges (what
+  Safari needs to play them at all); a CDN in front of S3 storage does this by itself.
 - **Several API copies:** give them Redis (`REDIS_URL`) and set `RUN_WORKER=false` on all but one.
 
 ## What production mode refuses

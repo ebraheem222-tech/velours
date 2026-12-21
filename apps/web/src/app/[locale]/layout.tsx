@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { direction, isLocale, LOCALES, pickText } from "@velours/shared";
 import { fontVariables } from "@/lib/fonts";
-import { getBootstrap, getTheme } from "@/lib/server-api";
+import { preloadThemeFonts } from "@/lib/font-preload";
+import { getBootstrap, getTheme, getThemes } from "@/lib/server-api";
 import { themeStyleTag } from "@/lib/theme-css";
 
 type Props = { children: React.ReactNode; params: Promise<{ locale: string }> };
@@ -35,7 +36,8 @@ export async function generateViewport({ params }: Props): Promise<Viewport> {
 export default async function LocaleLayout({ children, params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  const theme = await getTheme(locale);
+  const { theme, other } = await getThemes(locale);
+  preloadThemeFonts(theme, locale);
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
@@ -50,7 +52,7 @@ export default async function LocaleLayout({ children, params }: Props) {
       suppressHydrationWarning
     >
       <head>
-        <style nonce={nonce} dangerouslySetInnerHTML={{ __html: themeStyleTag(theme, locale) }} />
+        <style nonce={nonce} dangerouslySetInnerHTML={{ __html: themeStyleTag(theme, locale, other) }} />
       </head>
       <body className="texture">{children}</body>
     </html>
