@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Services } from "../lib/context";
-import { IMAGE_ENCODER, processImage } from "../lib/images";
+import { IMAGE_ENCODER, processImage, type ProcessedImage } from "../lib/images";
 
 /*
  * The demo pictures (assets/renders) in the store's own storage. A picture's address contains a
@@ -14,12 +14,17 @@ export function findDemoPicture(svc: Services, key: string) {
   return svc.db.media.findFirst({ where: { OR: [{ storageKey: `${key}.webp` }, { storageKey: { startsWith: `${key}.` } }] } });
 }
 
+/** Many demo pictures are the same drawing under two names (a category and its product): encoded once. */
+const encoded = new Map<string, Promise<ProcessedImage>>();
+
 /** Processes a drawn picture, stores its versions and returns what its database row should say. */
 export async function storeDemoPicture(svc: Services, file: string, key: string) {
   const source = readFileSync(file);
   const mark = fingerprintOf(source);
   const storageKey = `${key}.${mark}.webp`;
-  const img = await processImage(source);
+  const work = encoded.get(mark) ?? processImage(source);
+  encoded.set(mark, work);
+  const img = await work;
   await svc.storage.put(storageKey, img.original, "image/webp");
   const variants = [];
   for (const v of img.variants) {

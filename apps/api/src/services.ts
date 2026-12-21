@@ -6,7 +6,7 @@ import { createDb } from "./lib/db";
 import { createLogger } from "./lib/logger";
 import { bullJobs, memoryJobs } from "./lib/queue";
 import { memoryLimiter, redisLimiter } from "./lib/rate-limit";
-import { localStorage, s3Storage } from "./lib/storage";
+import { databaseStorage, localStorage, s3Storage } from "./lib/storage";
 import { createPaymentRegistry } from "./modules/payments/registry";
 import { expireOrders } from "./modules/orders/service";
 import { flushOutbox } from "./modules/notifications/outbox";
@@ -18,7 +18,8 @@ export async function createServices(env: AppEnv, overrides: Partial<Services> =
   const jobs = overrides.jobs ?? (env.REDIS_URL ? await bullJobs(env.REDIS_URL, logger, env.runWorker) : memoryJobs(logger));
   const limiter = overrides.limiter ?? (redis ? redisLimiter(redis) : memoryLimiter());
   const storage =
-    overrides.storage ?? (env.STORAGE_DRIVER === "s3" ? s3Storage(env) : localStorage(env, resolve(process.cwd(), env.LOCAL_STORAGE_DIR)));
+    overrides.storage ??
+    (env.STORAGE_DRIVER === "s3" ? s3Storage(env) : env.STORAGE_DRIVER === "database" ? databaseStorage(db) : localStorage(env, resolve(process.cwd(), env.LOCAL_STORAGE_DIR)));
   const payments = overrides.payments ?? createPaymentRegistry(env);
   const svc: Services = { env, db, logger, jobs, limiter, storage, payments, now: overrides.now ?? (() => new Date()) };
   return {

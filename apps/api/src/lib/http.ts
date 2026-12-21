@@ -116,7 +116,8 @@ export function route<
     }
     const limitName = spec.limit ?? (access === "staff" ? "staff" : "general");
     const limit = LIMITS[limitName];
-    const hit = await svc.limiter.hit(`${limitName}:${clientKey(req)}`, limit.limit, limit.window);
+    const room = svc.env.VISITORS_SHARE_ADDRESS && limitName === "general" ? 20 : 1;
+    const hit = await svc.limiter.hit(`${limitName}:${clientKey(req)}`, limit.limit * room, limit.window);
     if (!hit.ok) {
       // Somebody who keeps hitting the limit is flooding the store.
       void shieldOf(svc).strike(req, "flood", { detail: limitName });

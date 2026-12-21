@@ -5,15 +5,17 @@ import { dirname, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebStream } from "node:stream/web";
 import type { AppEnv } from "../config/env";
+import type { Db } from "./db";
 
 /**
  * File storage. "local" keeps files on the server's disk (development, single server).
  * "s3" uses any S3-compatible service (Amazon S3, Cloudflare R2, MinIO, Backblaze B2) through a
  * small built-in request signer, with a public bucket for product media served by a CDN and a
- * private bucket for customers' reference photos.
+ * private bucket for customers' reference photos. "database" keeps them in PostgreSQL, for a small
+ * demo on a host that has no disk of its own.
  */
 export interface Storage {
-  readonly driver: "local" | "s3";
+  readonly driver: "local" | "s3" | "database";
   put(key: string, data: Buffer, contentType: string, isPrivate?: boolean): Promise<void>;
   /** Stores a file already on this server's disk (a large upload) without holding all of it in memory. */
   putFile(key: string, path: string, contentType: string, isPrivate?: boolean): Promise<void>;
@@ -234,5 +236,65 @@ export function s3Storage(env: AppEnv, fetcher: typeof fetch = fetch): Storage {
     publicUrl(key) {
       return env.MEDIA_PUBLIC_URL ? `${env.MEDIA_PUBLIC_URL.replace(/\/$/, "")}/${key}` : `/media/${key}`;
     },
+  };
+}
+
+/**
+ * Files as rows. PostgreSQL is not a file store: every byte passes through the database connection, so
+ * this suits a demo of some tens of megabytes behind a CDN (each picture is read about once), not a
+ * busy store. The table belongs to this driver alone and is made when it is first used, so stores that
+ * keep files elsewhere never have it.
+ */
+export function databaseStorage(db: Db): Storage {
+  let made: Promise<unknown> | null = null;
+  const table = () =>
+    (made ??= db
+      .$executeRawUnsafe(
+        `CREATE TABLE IF NOT EXISTS "StoredFile" ("key" text NOT NULL, "private" boolean NOT NULL, "type" text NOT NULL, "data" bytea NOT NULL, "createdAt" timestamptz NOT NULL DEFAULT now(), PRIMARY KEY ("key", "private"))`,
+      )
+      .catch((err: unknown) => {
+        made = null; // asked for again by the next file
+        throw err;
+      }));
+  return {
+    driver: "database",
+    async put(key, data, contentType, isPrivate = false) {
+      safeKey(key);
+      await table();
+      await db.$executeRaw`INSERT INTO "StoredFile" ("key", "private", "type", "data") VALUES (${key}, ${isPrivate}, ${contentType}, ${new Uint8Array(data)})
+        ON CONFLICT ("key", "private") DO UPDATE SET "type" = EXCLUDED."type", "data" = EXCLUDED."data"`;
+    },
+    async putFile(key, path, contentType, isPrivate) {
+      await this.put(key, await readFile(path), contentType, isPrivate);
+    },
+    async get(key, isPrivate = false) {
+      safeKey(key);
+      await table();
+      const rows = await db.$queryRaw<{ data: Uint8Array }[]>`SELECT "data" FROM "StoredFile" WHERE "key" = ${key} AND "private" = ${isPrivate}`;
+      return rows[0] ? Buffer.from(rows[0].data) : null;
+    },
+    async open(key, isPrivate = false, range) {
+      if (!range) {
+        const data = await this.get(key, isPrivate);
+        return data && { size: data.length, start: 0, end: data.length - 1, partial: false, body: Readable.from([data]) };
+      }
+      safeKey(key);
+      await table();
+      const found = await db.$queryRaw<{ size: number }[]>`SELECT octet_length("data") AS size FROM "StoredFile" WHERE "key" = ${key} AND "private" = ${isPrivate}`;
+      if (!found[0]) return null;
+      const size = Number(found[0].size);
+      const asked = parseRange(range, size);
+      if (asked === "unsatisfiable") return { size, unsatisfiable: true };
+      if (!asked) return this.open(key, isPrivate);
+      const end = asked.end ?? size - 1;
+      const rows = await db.$queryRaw<{ data: Uint8Array }[]>`SELECT substring("data" FROM ${asked.start + 1}::int FOR ${end - asked.start + 1}::int) AS data FROM "StoredFile" WHERE "key" = ${key} AND "private" = ${isPrivate}`;
+      return rows[0] ? { size, start: asked.start, end, partial: true, body: Readable.from([Buffer.from(rows[0].data)]) } : null;
+    },
+    async remove(key, isPrivate = false) {
+      safeKey(key);
+      await table();
+      await db.$executeRaw`DELETE FROM "StoredFile" WHERE "key" = ${key} AND "private" = ${isPrivate}`;
+    },
+    publicUrl: (key) => `/media/${key}`,
   };
 }

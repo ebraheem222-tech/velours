@@ -115,7 +115,8 @@ function createShield(svc: Services): Shield {
       await write(req, kind, d);
       if (!ip || isInternal(ip)) return;
       const settings = await getSetting(svc.db, "security");
-      if (!settings.autoBan) return;
+      // Where visitors share an address, shutting it out would shut out everybody.
+      if (!settings.autoBan || svc.env.VISITORS_SHARE_ADDRESS) return;
       // Heavier deeds count several points.
       let points = await svc.limiter.hit(`strike:${ip}`, settings.banThreshold, 600);
       for (let i = 1; i < STRIKES[kind]; i++) points = await svc.limiter.hit(`strike:${ip}`, settings.banThreshold, 600);

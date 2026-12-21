@@ -57,6 +57,8 @@ export function mediaRoutes(svc: Services) {
         res.status(416).end();
         return;
       }
+      // A CDN in front keeps whole files (their address changes with their content), never parts.
+      if (!file.partial) res.setHeader("CDN-Cache-Control", "public, max-age=31536000");
       if (file.partial) {
         res.status(206);
         res.setHeader("Content-Range", `bytes ${file.start}-${file.end}/${file.size}`);

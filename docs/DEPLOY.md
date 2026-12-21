@@ -154,45 +154,33 @@ yours does and for how long it keeps them.
 ## A demo link
 
 To show the store to somebody before going live: a public address with the demo catalogue and test
-payments, free of charge. Not for selling: `DEMO_SITE` keeps the "demo store" notice on, asks search
-engines to leave it out, and the API refuses to start with real payment keys. (Vercel's free plan is
-also for non-commercial use only.)
+payments, on free plans. Not for selling: the "demo store" notice stays on, search engines are asked
+to leave it out, and the API refuses to start with real payment keys. Vercel's free plan is for
+non-commercial use only; a store that sells needs a paid plan there, or one of the two other ways.
 
-| Part | Where | Why there |
+Everything runs on [Vercel](https://vercel.com), as three projects of the same GitHub repository, with
+a PostgreSQL database at [Neon](https://neon.com) (region *Frankfurt*). A push to the repository's
+main branch publishes all three.
+
+| Project | Root Directory | Environment Variables |
 | --- | --- | --- |
-| Storefront and admin | Vercel, from the GitHub repository: every push publishes itself | Built for Next.js |
-| API | Render, free plan (`render.yaml`) | A lasting process: the shield, limits and background jobs need one |
-| Database and pictures | Supabase, free plan | PostgreSQL and S3 storage in one account (files up to 50 MB each, so no long videos) |
+| API | `apps/api` | `DATABASE_URL` (Neon > Connect, the pooled address), `PUBLIC_WEB_URL`, `SEED_OWNER_EMAIL`, `SEED_OWNER_PASSWORD` |
+| Admin | `apps/admin` | `API_INTERNAL_URL`, `PUBLIC_WEB_URL` |
+| Storefront | `apps/web` | `API_INTERNAL_URL`, `ADMIN_INTERNAL_URL`, `PUBLIC_WEB_URL` |
 
-You need free accounts at [supabase.com](https://supabase.com), [render.com](https://render.com) and
-[vercel.com](https://vercel.com); sign in to the last two with GitHub.
+`PUBLIC_WEB_URL` is the storefront's address everywhere (`https://<its project>.vercel.app`), the other
+two are the addresses of the API and admin projects. Addresses are fixed when a project is built:
+after changing one, redeploy. Import the API first: its first build makes the tables, the demo
+catalogue with its pictures and the owner's account (about ten minutes; later builds only bring the
+tables up to date). The admin is then at `<storefront>/admin`.
 
-1. **Supabase.** New project, region *Central EU (Frankfurt)*; keep its database password. Under
-   Storage, make two buckets: `velours` (public) and `velours-private` (private). Under Storage >
-   Settings, find the S3 connection's endpoint and region and make an access key. Under Connect,
-   copy the *Session pooler* address (port 5432).
-2. **This computer.** `npm run cloud:setup -- --check` makes `.env.deploy` the first time: fill it
-   in, run it again until everything is reachable, then `npm run cloud:setup`. It makes the tables and
-   uploads the demo catalogue and pictures (a few minutes).
-3. **Render.** New > Blueprint > this repository. It reads `render.yaml` and asks for the values from
-   Supabase, `PUBLIC_WEB_URL` (the storefront's Vercel address, for example
-   `https://velours-demo.vercel.app`) and `MEDIA_PUBLIC_URL`
-   (`https://<project>.supabase.co/storage/v1/object/public/velours`). Note the API's address when it
-   is live (`https://velours-api….onrender.com`); `<address>/api/health` answers.
-4. **Vercel, the admin.** Add New > Project > this repository. Root Directory `apps/admin`. Settings:
-   `API_INTERNAL_URL` (the Render address), `PUBLIC_WEB_URL`, `MEDIA_PUBLIC_URL`. Deploy and note the
-   address.
-5. **Vercel, the storefront.** Add New > Project, the same repository again, with the name from step 3
-   (`velours-demo`). Root Directory `apps/web`. Settings: `API_INTERNAL_URL` (Render),
-   `ADMIN_INTERNAL_URL` (the admin's address from step 4), `PUBLIC_WEB_URL`, `MEDIA_PUBLIC_URL`. Deploy.
-   If Vercel gives another address than the one in `PUBLIC_WEB_URL`, change it in Render and in both
-   Vercel projects, and deploy again (addresses are fixed when the storefront is built).
-6. **Keep it awake.** Put the Render address in `API_URL` in `.env.deploy` and run
-   `npm run cloud:setup` again: a timer in the database then visits the API every ten minutes. Without
-   it, the free API stops after 15 minutes without visitors, and the next visit waits about a minute.
+What is different from a server (`apps/api/src/vercel.ts`):
 
-The admin is at `<storefront>/admin`, with the sign-in from `.env.deploy`. A push to the branch Vercel
-and Render follow publishes a new version by itself.
+- Files are kept in the database, and a request can carry 4.5 MB at most: phone photos usually fit,
+  videos do not.
+- Vercel hides visitors' addresses from the API, so the shield notes attacks but shuts nobody out.
+- Emails wait in the outbox unless `SMTP_URL` is set.
+- Changing the database's password signs everybody out (or set `APP_SECRET` to a fixed random value).
 
 ## Without Docker
 

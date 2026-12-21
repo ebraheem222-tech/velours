@@ -80,6 +80,41 @@ export function memoryJobs(logger: Logger): Jobs {
   };
 }
 
+/**
+ * Jobs where the API runs as functions (src/vercel.ts): between requests nothing runs there, so timers
+ * would never fire. A job starts at once, and `keepAlive` asks the host to let it finish after the
+ * answer is sent; repeated jobs run with a request, once their time has come (`tick`). A job for later
+ * is left to the repeated ones: the outbox knows itself when a message is due.
+ */
+export function requestJobs(logger: Logger, keepAlive: (work: Promise<unknown>) => void): Jobs & { tick(): void } {
+  const handlers = new Map<string, JobHandler>();
+  const repeats: { name: string; everyMs: number; last: number }[] = [];
+  const run = (name: string, data: Record<string, unknown>) => {
+    const h = handlers.get(name);
+    if (h) keepAlive(h(data).catch((err: unknown) => logger.warn({ err, job: name }, "job failed")));
+  };
+  return {
+    kind: "memory",
+    register: (name, handler) => void handlers.set(name, handler),
+    async enqueue(name, data = {}, opts = {}) {
+      if (!opts.delayMs) run(name, data);
+    },
+    async repeat(name, everyMs) {
+      repeats.push({ name, everyMs, last: Date.now() });
+    },
+    async start() {},
+    async close() {},
+    tick() {
+      const now = Date.now();
+      for (const r of repeats)
+        if (now - r.last >= r.everyMs) {
+          r.last = now;
+          run(r.name, {});
+        }
+    },
+  };
+}
+
 export async function bullJobs(redisUrl: string, logger: Logger, runWorker: boolean): Promise<Jobs> {
   const { Queue, Worker } = await import("bullmq");
   const { Redis } = await import("ioredis");

@@ -23,9 +23,16 @@ const schema = z
     APP_SECRET: z.string().optional(),
     COOKIE_SECURE: z.string().optional(),
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+    /**
+     * The host shows the API its own address instead of the visitor's, so many visitors look like one:
+     * the shield notes attacks but shuts no address out (it would be everybody), and the general
+     * request limit has room for all of them. Sign-in limits and account lockouts stay as they are.
+     */
+    VISITORS_SHARE_ADDRESS: bool,
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
 
-    STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+    /** "database" keeps files in PostgreSQL: for a small demo on a host without a disk (src/vercel.ts). */
+    STORAGE_DRIVER: z.enum(["local", "s3", "database"]).default("local"),
     LOCAL_STORAGE_DIR: z.string().default("../../.data/uploads"),
     S3_ENDPOINT: z.string().optional(),
     S3_REGION: z.string().default("auto"),

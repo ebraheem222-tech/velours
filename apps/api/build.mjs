@@ -20,6 +20,7 @@ const keepPackagesOutside = {
 await build({
   entryPoints: {
     server: "src/server.ts",
+    vercel: "src/vercel.ts",
     seed: "src/scripts/seed.ts",
     staff: "src/scripts/staff.ts",
     openapi: "src/scripts/openapi.ts",
