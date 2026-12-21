@@ -2,7 +2,7 @@
  * The stage curtain as living cloth. Every pixel of satin is worked out on the graphics card: how far
  * the cloth reaches at this height, which fold the pixel lies in, how that fold is tilted towards the
  * light. The curtain is closed when the page appears, is drawn back to its cords, and then hangs in a
- * light draught: scrolling stirs it and the pointer brushes it.
+ * light draught: scrolling stirs it, and the pointer or a finger brushes it.
  *
  * The graphics driver needs a moment to prepare the program. The page does not wait for it: the still
  * curtain of the stylesheet stays closed meanwhile (`data-wait`), and opens by itself if it takes long.
@@ -42,7 +42,7 @@ uniform float open;      // 0 closed, 1 tied back
 uniform float speed;     // how fast it is being drawn
 uniform float time;
 uniform float wind;      // from scrolling
-uniform vec4 hand;       // pointer: x from this wall, y, strength, direction
+uniform vec4 hand;       // pointer or finger: x from this wall, y, strength, direction
 uniform vec3 cloth[5];
 uniform vec3 rope[2];
 uniform vec3 shade;
@@ -318,14 +318,25 @@ void main() {
     document.addEventListener("visibilitychange", run, listen);
     // Light and dark: the dye changes with the theme (see theme-mode.ts).
     addEventListener("vl:mode", () => dye(), listen);
+    const brush = (x: number, y: number, dx: number, dy: number) => {
+      hand.x = x - box.left;
+      hand.y = y + scrollY - box.top;
+      hand.dir = Math.max(-1, Math.min(1, hand.dir * 0.8 + dx * 0.03));
+      hand.force = Math.min(1, hand.force + Math.hypot(dx, dy) * 0.012);
+    };
+    addEventListener("pointermove", (e) => e.pointerType === "mouse" && brush(e.clientX, e.clientY, e.movementX, e.movementY), listen);
+    // A finger takes the page along with it, so its path is measured on the screen.
+    let thumb: Touch | undefined;
+    addEventListener("touchstart", (e) => void (thumb = e.touches[0]), listen);
     addEventListener(
-      "pointermove",
+      "touchmove",
       (e) => {
-        if (e.pointerType !== "mouse") return;
-        hand.x = e.clientX - box.left;
-        hand.y = e.clientY + scrollY - box.top;
-        hand.dir = Math.max(-1, Math.min(1, hand.dir * 0.8 + e.movementX * 0.03));
-        hand.force = Math.min(1, hand.force + Math.hypot(e.movementX, e.movementY) * 0.012);
+        const t = e.touches[0];
+        if (t && thumb) {
+          const [dx, dy] = [t.clientX - thumb.clientX, t.clientY - thumb.clientY];
+          brush(t.clientX, t.clientY, dx + dy * 0.4, dy);
+        }
+        thumb = t;
       },
       listen,
     );

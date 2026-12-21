@@ -249,6 +249,17 @@
 .th-floats {
   z-index: 3;
 }
+/* On a phone they are around the cake itself: the words above and below have the rest of the stage. */
+.cake-floats {
+  /* In front of the drapes, behind the cake's name. */
+  z-index: 3;
+  position: relative;
+  grid-area: 1 / 1;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
 
 /* ——— The slice that comes back and is cut again ——— */
 .hero-slice {
@@ -522,12 +533,12 @@
   [data-composition="theatre"] :is(.hero-legend, .hero-featured) {
     animation: vl-fade 0.9s var(--ease) 1.25s both;
   }
-  .th-floats {
+  :is(.th-floats, .cake-floats) {
     animation: vl-fade 1.2s var(--ease) 1.5s both;
   }
 }
-/* The beams search slowly; on phones they stand still, which saves battery. */
-@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+/* The beams search slowly. */
+@media (prefers-reduced-motion: no-preference) {
   .th-beam-a {
     animation: th-search-a 11s ease-in-out infinite alternate;
   }
@@ -613,6 +624,25 @@
     }
   }
 }
+/* On a phone the stage is higher than the screen, so there the camera follows the cake's own way up it. */
+@supports (animation-timeline: view()) {
+  @media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+    [data-composition="theatre"] .hero-visual {
+      view-timeline: --cake block;
+    }
+    [data-composition="theatre"] :is(.hero-cake, .hero-podium) {
+      --closer: 1.13;
+      transform-origin: 50% 85%;
+      animation:
+        th-present 1.7s cubic-bezier(0.2, 1, 0.3, 1) 0.45s both,
+        th-closer linear both;
+      animation-timeline: auto, --cake;
+      animation-range:
+        normal,
+        cover 28% cover 74%;
+    }
+  }
+}
 @keyframes th-leave-start {
   to {
     translate: -38% 0;
@@ -628,7 +658,7 @@
 }
 @keyframes th-closer {
   to {
-    scale: 1.2;
+    scale: var(--closer, 1.2);
   }
 }
 
@@ -709,7 +739,7 @@
     --open: 1;
   }
 }
-[data-layout="loges"] .collection-link:focus-visible {
+[data-layout="loges"] .collection-link:is(:focus-visible, [data-on="true"]) {
   --open: 1;
 }
 @supports (animation-timeline: view()) {
@@ -723,6 +753,23 @@
       animation-timeline: --loge;
       animation-range: entry 25% cover 48%;
     }
+  }
+}
+/* Where the browser cannot open them with the scrolling, a script gives the cue (arrivals.ts). */
+@media (prefers-reduced-motion: no-preference) {
+  .collection[data-come="wait"] {
+    opacity: 1;
+  }
+  .collection[data-come="wait"] .collection-frame::before,
+  .collection[data-come="wait"] .collection-frame::after {
+    transform: scaleX(1.75);
+  }
+  .collection[data-come="now"] {
+    animation: none;
+  }
+  .collection[data-come="now"] .collection-frame::before,
+  .collection[data-come="now"] .collection-frame::after {
+    animation: th-loge 1.6s cubic-bezier(0.3, 0.9, 0.35, 1) backwards;
   }
 }
 @keyframes th-loge {
@@ -820,7 +867,7 @@
     --on: 1;
   }
 }
-[data-layout="drops"] .flavour-link:focus-visible {
+[data-layout="drops"] .flavour-link:is(:focus-visible, [data-on="true"]) {
   --on: 1;
 }
 @supports (animation-timeline: view()) {
@@ -833,6 +880,21 @@
       animation-timeline: --drop;
       animation-range: entry 10% cover 34%;
     }
+  }
+}
+/* On cue instead, as for the loges. */
+@media (prefers-reduced-motion: no-preference) {
+  .flavour[data-come="wait"] {
+    opacity: 1;
+  }
+  .flavour[data-come="wait"] .flavour-art {
+    opacity: 0;
+  }
+  .flavour[data-come="now"] {
+    animation: none;
+  }
+  .flavour[data-come="now"] .flavour-art {
+    animation: th-land 0.9s cubic-bezier(0.3, 1.2, 0.5, 1) backwards;
   }
 }
 /* The ingredients fall onto their tile as it comes up the page. */
@@ -933,7 +995,8 @@
     margin-top: 0.75rem;
   }
 }
-.feature-grid:hover .btn-primary::after {
+.feature-grid:hover .btn-primary::after,
+.card-feature[data-on="true"] .btn-primary::after {
   transform: translateX(32rem) rotate(18deg);
   transition: transform 0.9s cubic-bezier(0.3, 0.6, 0.3, 1);
 }

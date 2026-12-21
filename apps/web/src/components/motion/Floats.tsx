@@ -39,8 +39,8 @@ export interface FloatItem {
   turn?: number;
   /** Nearer pieces (above 1) are out of focus and move further than the page; far ones lag behind it. */
   near?: number;
-  /** Hidden on phones, where there is less room beside the words. */
-  wide?: boolean;
+  /** Shown only on large screens, or only on phones and tablets, where the words leave other places free. */
+  only?: "wide" | "phone";
 }
 
 /**
@@ -48,11 +48,12 @@ export interface FloatItem {
  * them. Decoration only: never over text, hidden from screen readers, still for visitors who ask
  * for less motion.
  */
-export function Floats({ items, className, wideOnly }: { items: FloatItem[]; className?: string; wideOnly?: boolean }) {
+export function Floats({ items, className, only }: { items: FloatItem[]; className?: string; only?: FloatItem["only"] }) {
   return (
     <div className={`floats ${className ?? ""}`} aria-hidden="true">
       {items.map((it, i) => {
         const near = it.near ?? 1;
+        const where = it.only ?? only;
         const style = {
           "--x": `${it.x}%`,
           "--y": `${it.y}%`,
@@ -64,7 +65,7 @@ export function Floats({ items, className, wideOnly }: { items: FloatItem[]; cla
           "--late": `${-((i * 37) % 70) / 10}s`,
         } as CSSProperties;
         return (
-          <span key={i} className={`float ${it.wide || wideOnly ? "float-wide" : ""}`} style={style}>
+          <span key={i} className={where ? `float float-${where}` : "float"} style={style}>
             <Art art={ART[it.art]} />
           </span>
         );

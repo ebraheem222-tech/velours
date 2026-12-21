@@ -83,6 +83,15 @@ const HERO_FLOATS: FloatItem[] = [
   { art: "petal", x: 86, y: 62, size: 2.4, turn: 100, near: 1.1 },
 ];
 
+/** The same on phones, around the cake: beside it, and at the foot of its podium. */
+const CAKE_FLOATS: FloatItem[] = [
+  { art: "raspberry", x: 3, y: 91, size: 5.4, turn: -18, near: 1.5 },
+  { art: "macaron", x: 98, y: 88, size: 6, turn: 14, near: 1.4 },
+  { art: "petal", x: 5, y: 26, size: 2.1, turn: 30, near: 0.8 },
+  { art: "blossom", x: 97, y: 40, size: 3.3, turn: -12, near: 1.05 },
+  { art: "petal", x: 96, y: 9, size: 1.8, turn: 100, near: 0.7 },
+];
+
 export function Hero({ s, ctx }: { s: Of<"hero">; ctx: Ctx }) {
   const { locale, m, theme } = ctx;
   const p = s.featured;
@@ -106,7 +115,7 @@ export function Hero({ s, ctx }: { s: Of<"hero">; ctx: Ctx }) {
         <>
           <TheatreSet dark={theme.mode === "dark"} />
           <Motes className="th-motes" />
-          {film ? null : <Floats items={HERO_FLOATS} className="th-floats" wideOnly />}
+          {film ? null : <Floats items={HERO_FLOATS} className="th-floats" only="wide" />}
         </>
       ) : null}
       <div className="wrap hero-grid">
@@ -140,6 +149,7 @@ export function Hero({ s, ctx }: { s: Of<"hero">; ctx: Ctx }) {
             <HeroCake product={cakeSubject(p)} poster={poster} look={theme.scene} otherLook={ctx.other?.scene} locale={locale} label={`${m.home.inside}: ${name}`}>
               {callouts ? <LayerCallouts product={p} locale={locale} title={m.home.inside} className="hero-callouts" /> : null}
             </HeroCake>
+            {theatre ? <Floats items={CAKE_FLOATS} className="cake-floats" only="phone" /> : null}
             {p.anatomy ? <LayerLegend anatomy={p.anatomy} locale={locale} title={m.home.inside} className={`hero-legend ${callouts ? "has-callouts" : ""}`} showMm={theme.key === "artisan"} /> : null}
             <Link href={`/${locale}/p/${p.slug}`} className="hero-featured">
               <span className="display hero-featured-name">{name}</span>
@@ -344,14 +354,17 @@ export function BuilderTeaser({ s, ctx }: { s: Of<"builder">; ctx: Ctx }) {
   );
 }
 
+/** On phones the words are under the cake, so the petals keep to its sides. */
 const WEDDING_FLOATS: FloatItem[] = [
   { art: "petal", x: 8, y: 22, size: 3, turn: 20, near: 1.3 },
-  { art: "petal", x: 20, y: 70, size: 2, turn: 110, near: 0.8 },
-  { art: "petal", x: 47, y: 14, size: 1.8, turn: -40, near: 0.7 },
-  { art: "blossom", x: 52, y: 82, size: 4.2, turn: -14, near: 1.1 },
-  { art: "petal", x: 63, y: 88, size: 2.6, turn: 70, near: 1 },
-  { art: "petal", x: 94, y: 78, size: 4.6, turn: -70, near: 1.7, wide: true },
+  { art: "petal", x: 20, y: 70, size: 2, turn: 110, near: 0.8, only: "wide" },
+  { art: "petal", x: 47, y: 14, size: 1.8, turn: -40, near: 0.7, only: "wide" },
+  { art: "blossom", x: 52, y: 82, size: 4.2, turn: -14, near: 1.1, only: "wide" },
+  { art: "petal", x: 63, y: 88, size: 2.6, turn: 70, near: 1, only: "wide" },
+  { art: "petal", x: 94, y: 78, size: 4.6, turn: -70, near: 1.7, only: "wide" },
   { art: "petal", x: 88, y: 12, size: 2.2, turn: 150, near: 0.8 },
+  { art: "blossom", x: 91, y: 42, size: 4.2, turn: -14, near: 1.1, only: "phone" },
+  { art: "petal", x: 11, y: 46, size: 2.4, turn: 110, near: 0.8, only: "phone" },
 ];
 
 export function Weddings({ s, ctx }: { s: Of<"weddings">; ctx: Ctx }) {

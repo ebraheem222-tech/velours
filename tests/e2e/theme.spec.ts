@@ -91,6 +91,30 @@ test("a pressed card opens its product", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("the pressed cake travels to its page, which is drawn all the way", async ({ page }) => {
+  // What the browser puts on the screen while one page changes into the other, as soon as it starts.
+  await page.addInitScript(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((...a: Parameters<typeof start>) => {
+      const change = start(...a);
+      void change.ready.then(() => {
+        const moving = document.getAnimations().map((x) => (x.effect as KeyframeEffect).pseudoElement);
+        const layer = getComputedStyle(document.documentElement, "::view-transition");
+        (window as unknown as { change: unknown }).change = { height: parseFloat(layer.height), cake: ["::view-transition-old(cake)", "::view-transition-new(cake)"].filter((p) => moving.includes(p)) };
+      });
+      return change;
+    }) as typeof document.startViewTransition;
+  });
+  await page.goto("/ar/shop");
+  await page.locator(".card-glaze a").first().click();
+  await expect(page.locator(".gallery-stage img").first()).toBeVisible();
+  const change = await page.waitForFunction(() => (window as unknown as { change?: { height: number; cake: string[] } }).change);
+  const { height, cake } = (await change.jsonValue())!;
+  // React shrinks this layer to nothing, and then none of it is drawn (motion.css).
+  expect(height).toBeGreaterThan(300);
+  expect(cake).toEqual(["::view-transition-old(cake)", "::view-transition-new(cake)"]);
+});
+
 test.describe("less motion", () => {
   test.use({ reducedMotion: "reduce" });
   test("opens with the curtain already drawn back", async ({ page }) => {

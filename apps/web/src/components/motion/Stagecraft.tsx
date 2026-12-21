@@ -1,15 +1,21 @@
 "use client";
 
 import { useEffect } from "react";
+import { watchArrivals } from "./arrivals";
 
 /*
  * One small script for all cards and pictures on the page, instead of one per card:
  *  - on a computer, whatever carries [data-tilt] leans towards the pointer, with the light following;
- *  - on touch screens, the one card in the middle of the screen plays its animation;
+ *  - on touch screens, the one card, collection or flavour in the middle of the screen plays what the
+ *    pointer would set off on a computer;
+ *  - on phones, parts of the page arrive as the visitor comes to them (arrivals.ts);
  *  - the cards' second pictures are fetched only once the page itself has loaded ([data-warm]);
  *  - when a card is pressed, its cake travels to its place on the product page.
  * Visitors who ask for less motion get none of it. Cards are complete and usable without it.
  */
+
+/** What comes alive in the middle of a touch screen, one at a time. */
+const LIVELY = "[data-card], [data-layout='loges'] .collection-link, [data-layout='drops'] .flavour-link";
 
 interface Lean {
   rect: DOMRect;
@@ -35,6 +41,7 @@ export function Stagecraft() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const stop = new AbortController();
     const { signal } = stop;
+    watchArrivals(signal);
     let frame = 0;
     let io: IntersectionObserver | null = null;
     let mo: MutationObserver | null = null;
@@ -125,10 +132,10 @@ export function Stagecraft() {
           let off: number;
           if (c.el.closest(".rail")) off = Math.abs(c.y - h / 2) * 0.5 + Math.abs(c.x - w / 2);
           else {
-            // Two side by side take turns as the row goes up the screen, in reading order.
-            const beside = seen.filter((o) => Math.abs(o.y - c.y) < 60 && !o.el.closest(".rail")).length > 1;
-            const second = beside && (rtl ? c.x < w / 2 : c.x > w / 2);
-            off = Math.abs(c.y - h * (beside ? (second ? 0.42 : 0.6) : 0.52));
+            // Those side by side take turns as the row goes up the screen, in reading order.
+            const row = seen.filter((o) => Math.abs(o.y - c.y) < 60 && !o.el.closest(".rail"));
+            const turn = row.filter((o) => (rtl ? o.x > c.x : o.x < c.x)).length;
+            off = Math.abs(c.y - h * (row.length > 1 ? 0.6 - (0.18 * turn) / (row.length - 1) : 0.52));
           }
           if (off < least) {
             least = off;
@@ -159,7 +166,8 @@ export function Stagecraft() {
             { rootMargin: "-10% 0px" },
           );
           const scan = () => {
-            for (const el of document.querySelectorAll<HTMLElement>("[data-card]:not([data-on])")) {
+            for (const el of document.querySelectorAll<HTMLElement>(LIVELY)) {
+              if (el.dataset.on) continue;
               el.dataset.on = "false";
               io!.observe(el);
             }
@@ -184,6 +192,8 @@ export function Stagecraft() {
       };
       // Captured, so that a row scrolled sideways counts as well.
       document.addEventListener("scroll", begin, { capture: true, passive: true, signal });
+      // Somebody quicker than the page's scripts has scrolled already, and may be looking at a card now.
+      if (window.scrollY > 40) begin();
       signal.addEventListener("abort", () => {
         window.clearTimeout(timer);
         window.clearTimeout(settled);
@@ -210,7 +220,7 @@ export function Stagecraft() {
       io?.disconnect();
       mo?.disconnect();
       // Cards watched by this observer are free to be watched by the next one.
-      for (const el of document.querySelectorAll<HTMLElement>("[data-card][data-on]")) delete el.dataset.on;
+      for (const el of document.querySelectorAll<HTMLElement>(LIVELY)) delete el.dataset.on;
     };
   }, []);
   return null;

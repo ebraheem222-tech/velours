@@ -333,7 +333,17 @@ never move.
   fetched three at a time two screens before the visitor reaches them (`home/LazySection.tsx`).
 - Nothing moves where nobody sees it: the hero, its curtain and the film stop off screen.
 - Scroll effects, cards and page changes are CSS that moves only position and opacity,
-  so they stay smooth on phones. Browsers without scroll-driven animation show everything in place.
+  so they stay smooth on phones.
+- Phones get the same stage: the searching lights, the sugar dust, fruit and petals drifting around the
+  cake, and the camera moving in as the cake goes up the screen. Headings, words and cards there arrive
+  in their own time once they are a little way up the screen (`motion/arrivals.ts`): tied to the
+  scrolling, their entrance would be over at the lower edge before anyone sees it. Browsers without
+  scroll-driven animation (iPhones before iOS 26, Firefox) get everything that way. Without scripts
+  everything is simply in place.
+- What a pointer sets off by resting on something, a phone plays in the middle of the screen: cards,
+  the curtains of the collections, the flavours, one at a time. A thumb brushes the big curtain. Only
+  the lean of a card towards the pointer has no counterpart. The film has no cinema bars on phones, where
+  its captions stand, and the layers of the hero's cake are a list there.
 - Pressing a card carries its cake across to the product page.
 - Visitors whose device asks for reduced motion get none of it; nothing is lost but the movement.
 - Never animate prices, totals, form errors or anything a customer must read in a hurry.

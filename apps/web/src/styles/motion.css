@@ -230,10 +230,41 @@ html[data-warm] .art-turn .art-whole {
 }
 
 /* ——— Scrolling: things arrive as they enter the screen ———
-   Driven by the scroll position itself, without a script. Browsers that do not know
-   animation-timeline simply show everything in place. */
+   Driven by the scroll position itself, without a script: on large screens everything, on phones the
+   large pictures and the running glaze. Words and cards on phones, and everything in browsers that do
+   not know animation-timeline, get their cue from a script instead (arrivals.ts). Without it they are
+   simply in place. */
+/* Cards of one row come one after another. */
+.product-grid > :is(.card, li):nth-child(2n) {
+  --st: 1;
+}
+@media (min-width: 900px) {
+  .product-grid > :is(.card, li):nth-child(3n + 1) {
+    --st: 0;
+  }
+  .product-grid > :is(.card, li):nth-child(3n + 2) {
+    --st: 1;
+  }
+  .product-grid > :is(.card, li):nth-child(3n) {
+    --st: 2;
+  }
+}
+@media (min-width: 1280px) {
+  .grid-4 > :is(.card, li):nth-child(4n + 1) {
+    --st: 0;
+  }
+  .grid-4 > :is(.card, li):nth-child(4n + 2) {
+    --st: 1;
+  }
+  .grid-4 > :is(.card, li):nth-child(4n + 3) {
+    --st: 2;
+  }
+  .grid-4 > :is(.card, li):nth-child(4n) {
+    --st: 3;
+  }
+}
 @supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
+  @media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
     .section-head-text,
     .signature-copy,
     .builder-copy,
@@ -255,34 +286,6 @@ html[data-warm] .art-turn .art-whole {
       animation-timeline: view();
       animation-range: entry calc(var(--st, 0) * 5%) entry calc(52% + var(--st, 0) * 9%);
     }
-    .product-grid > :is(.card, li):nth-child(2n) {
-      --st: 1;
-    }
-    @media (min-width: 900px) {
-      .product-grid > :is(.card, li):nth-child(3n + 1) {
-        --st: 0;
-      }
-      .product-grid > :is(.card, li):nth-child(3n + 2) {
-        --st: 1;
-      }
-      .product-grid > :is(.card, li):nth-child(3n) {
-        --st: 2;
-      }
-    }
-    @media (min-width: 1280px) {
-      .grid-4 > :is(.card, li):nth-child(4n + 1) {
-        --st: 0;
-      }
-      .grid-4 > :is(.card, li):nth-child(4n + 2) {
-        --st: 1;
-      }
-      .grid-4 > :is(.card, li):nth-child(4n + 3) {
-        --st: 2;
-      }
-      .grid-4 > :is(.card, li):nth-child(4n) {
-        --st: 3;
-      }
-    }
     /* A sideways rail has its own scroll, so its cards follow the rail's place on the page. */
     .rail {
       view-timeline: --rail block;
@@ -292,6 +295,8 @@ html[data-warm] .art-turn .art-whole {
       animation-timeline: --rail;
       animation-range: entry 0% entry 90%;
     }
+  }
+  @media (prefers-reduced-motion: no-preference) {
     /* Large pictures settle as they come into view. */
     .signature-visual picture,
     .builder-visual picture,
@@ -306,6 +311,41 @@ html[data-warm] .art-turn .art-whole {
       animation-timeline: view();
       animation-range: entry 0% cover 40%;
     }
+  }
+}
+/* On cue: waiting below the screen, and arriving. Only the script sets these. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  [data-come="wait"] {
+    opacity: 0;
+  }
+  [data-come="now"] {
+    animation: vl-rise 0.95s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .card-feature[data-come="now"],
+  .product-grid > [data-come="now"] {
+    animation: vl-tip 1s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--st, 0) * 0.11s) backwards;
+  }
+  .rail > .card[data-come="now"] {
+    animation: vl-slide 0.95s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  /* The next ones only where the browser cannot move them with the scrolling. They are there from the
+     start, not yet settled. */
+  picture[data-come="wait"] {
+    opacity: 1;
+    transform: scale(0.86) rotate(-3deg);
+  }
+  picture[data-come="now"] {
+    animation: vl-settle 1.3s cubic-bezier(0.2, 1, 0.3, 1) backwards;
+  }
+  .drip-edge[data-come] {
+    transform-origin: 50% 0;
+  }
+  .drip-edge[data-come="wait"] {
+    opacity: 1;
+    transform: scaleY(0.25);
+  }
+  .drip-edge[data-come="now"] {
+    animation: vl-drip 1.8s cubic-bezier(0.25, 0.8, 0.3, 1) backwards;
   }
 }
 @keyframes vl-rise {
@@ -376,9 +416,16 @@ html[data-warm] .art-turn .art-whole {
 html:not([data-vt="mode"]) .site-header {
   view-transition-name: site-header;
 }
-/* Pages can be pressed while they are still arriving. */
+/* The product page's picture: a pressed card gives its cake the same name (Stagecraft.tsx). */
+[data-morph-target] {
+  view-transition-name: cake;
+}
+/* Pages can be pressed while they are still arriving. React shrinks the whole layer to nothing for the
+   same purpose, and browsers then draw none of it: an empty page for as long as the change lasts. */
 ::view-transition {
   pointer-events: none;
+  width: 100% !important;
+  height: 100% !important;
 }
 ::view-transition-group(root),
 ::view-transition-old(root),
@@ -480,6 +527,11 @@ html:not([data-vt="mode"]) .site-header {
 [data-mode="dark"] .float img {
   filter: blur(var(--blur)) brightness(0.82) drop-shadow(0 0.9rem 0.9rem rgb(0 0 0 / 0.45));
 }
+@media (min-width: 1024px) {
+  .float-phone {
+    display: none;
+  }
+}
 @media (max-width: 1023px) {
   .float-wide {
     display: none;
@@ -494,11 +546,15 @@ html:not([data-vt="mode"]) .site-header {
     animation: fl-bob var(--t) ease-in-out var(--late) infinite alternate;
   }
   @supports (animation-timeline: view()) {
-    @media (min-width: 1024px) {
+    .float {
+      animation: fl-pass linear both;
+      animation-timeline: view();
+      animation-range: cover;
+    }
+    /* A smaller screen, a shorter way. */
+    @media (max-width: 1023px) {
       .float {
-        animation: fl-pass linear both;
-        animation-timeline: view();
-        animation-range: cover;
+        --way: 3.25rem;
       }
     }
   }
@@ -513,9 +569,9 @@ html:not([data-vt="mode"]) .site-header {
 }
 @keyframes fl-pass {
   from {
-    translate: 0 calc(var(--near) * 5.5rem);
+    translate: 0 calc(var(--near) * var(--way, 5.5rem));
   }
   to {
-    translate: 0 calc(var(--near) * -5.5rem);
+    translate: 0 calc(var(--near) * var(--way, 5.5rem) * -1);
   }
 }

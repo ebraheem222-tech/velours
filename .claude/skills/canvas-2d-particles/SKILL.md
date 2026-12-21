@@ -36,8 +36,8 @@ forced recalculations a second for a colour that changes only when the visitor s
 ## How this project does it
 
 `apps/web/src/components/motion/Motes.tsx` (`<Motes className="th-motes" />` in
-`components/home/Sections.tsx`), shown only when `useRich3D()` allows (a computer, motion allowed,
-page idle):
+`components/home/Sections.tsx`), shown once `useSettled()` allows (page quiet, no reduced motion, no
+data saver), on phones too, with fewer dots on a smaller stage (17 of 34 on a 390 px phone):
 
 ```ts
 // The dust takes the theme's colour. Asking the browser for it at every picture made it work out

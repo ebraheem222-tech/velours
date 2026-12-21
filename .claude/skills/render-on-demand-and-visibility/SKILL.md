@@ -66,7 +66,8 @@ const frameloop = !visible ? "never" : animate || quality === "high" ? "always" 
 - `apps/web/src/lib/motion.ts`, `useRich3D(minWidth = 1024)`: false for reduced motion, a window
   narrower than `minWidth`, `connection.saveData`, or `deviceMemory < 4`; otherwise decided after
   `load`, in `requestIdleCallback` (timeout 2500 ms) or `setTimeout(…, 800)`, and only if a WebGL2
-  context can be made. The film's story calls `useRich3D(theatre ? 0 : 1024)`; Motes uses the default.
+  context can be made. The film's story calls `useRich3D(theatre ? 0 : 1024)`; Motes, which needs
+  no WebGL, uses `useSettled()` and so runs on phones too.
   `useSettled()` turns true 900 ms after `load`.
 
 ## Supported technologies

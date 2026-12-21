@@ -28,8 +28,9 @@ where the cloth hangs free, wind and opening speed, and the hand). Height: crest
 vector towards the viewer). Brightness indexes a five-stop colour ramp from the theme (`--cloth-0…4`).
 
 **The hand.** A pointer presses a hollow: `hand.z * bell(dx, 95) * bell(dy, 130)` with
-bell(x, w) = e^(−(x/w)²). Only a mouse counts (`e.pointerType !== "mouse"` is ignored, so scrolling
-with a finger does not press the cloth). Its strength grows with pointer speed and decays exponentially:
+bell(x, w) = e^(−(x/w)²). A mouse counts by `pointermove`, a finger by `touchmove` with its path measured
+on the screen, because it takes the page along with it (its way up or down counts for the direction, at
+0.4). Its strength grows with pointer speed and decays exponentially:
 `hand.force *= Math.exp(-dt * 1.7)`, half-life ln 2 / 1.7 ≈ 0.41 s, the same at any frame rate.
 
 **Wind.** A leaky integrator of scroll velocity: `wind += ((scrollY - scrolled) / 260 - wind * 1.9) *

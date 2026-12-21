@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useRich3D } from "@/lib/motion";
+import { useSettled } from "@/lib/motion";
 
 /**
- * Sugar dust drifting through the light: a few soft dots on a small canvas. It is added under the
- * same conditions as the live 3D cake (a computer, motion allowed, page idle) and stops while off
- * screen or in a hidden tab.
+ * Sugar dust drifting through the light: a few soft dots on a small canvas, fewer on a phone's small
+ * stage. It is added once the page is quiet, for visitors who have not asked for less motion or less
+ * data, and stops while off screen or in a hidden tab.
  */
 export function Motes({ className, count = 34 }: { className?: string; count?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const on = useRich3D();
+  const on = useSettled();
   useEffect(() => {
     const canvas = ref.current;
     const c = canvas?.getContext("2d");
@@ -28,7 +28,8 @@ export function Motes({ className, count = 34 }: { className?: string; count?: n
     // Seeded, so the dust is arranged the same way on every visit.
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const dots = Array.from({ length: count }, () => ({ x: rnd(), y: rnd(), r: 0.8 + rnd() ** 3 * 5, v: 0.004 + rnd() * 0.01, p: rnd() * 6.28, a: 0.25 + rnd() * 0.5 }));
+    const some = Math.round(count * Math.min(1, Math.max(0.5, (w * h) / 1.1e6)));
+    const dots = Array.from({ length: some }, () => ({ x: rnd(), y: rnd(), r: 0.8 + rnd() ** 3 * 5, v: 0.004 + rnd() * 0.01, p: rnd() * 6.28, a: 0.25 + rnd() * 0.5 }));
     // The dust takes the theme's colour. Asking the browser for it at every picture made it work out
     // the page's styles thirty times a second; it is asked again only when the theme changes.
     let colour = "";
