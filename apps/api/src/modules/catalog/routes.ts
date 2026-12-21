@@ -91,7 +91,7 @@ export function catalogRoutes(svc: Services) {
         ...banners,
         promotions: promos.filter((p) => p.banner).map((p) => ({ name: p.name, banner: p.banner, endsAt: p.endsAt })),
       },
-      store: { currency: store.currency, locales: store.locales, defaultLocale: store.defaultLocale, timezone: store.timezone, demoMode: store.demoMode },
+      store: { currency: store.currency, locales: store.locales, defaultLocale: store.defaultLocale, timezone: store.timezone, demoMode: store.demoMode || svc.env.DEMO_SITE, demoSite: svc.env.DEMO_SITE },
       tax: { enabled: tax.enabled, ratePercent: tax.ratePercent, pricesIncludeTax: tax.pricesIncludeTax, label: tax.label },
       checkout: { deliveryEnabled: checkout.deliveryEnabled, pickupEnabled: checkout.pickupEnabled, guestCheckout: checkout.guestCheckout },
       categories: categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, image: mediaDto(svc.storage, c.image) })),
@@ -168,7 +168,7 @@ export function catalogRoutes(svc: Services) {
                 where: {
                   status: "PUBLISHED",
                   rating: { gte: 4 },
-                  OR: (await getSetting(db, "store")).demoMode ? [{ isDemo: false }, { isDemo: true, locale: req.ctx.locale }] : [{ isDemo: false }],
+                  OR: (await getSetting(db, "store")).demoMode || svc.env.DEMO_SITE ? [{ isDemo: false }, { isDemo: true, locale: req.ctx.locale }] : [{ isDemo: false }],
                 },
                 orderBy: { createdAt: "desc" },
                 take: 6,
@@ -363,7 +363,7 @@ export function catalogRoutes(svc: Services) {
     async ({ req, params }) => {
       const p = await db.product.findFirst({ where: { slug: params.slug }, select: { id: true } });
       if (!p) throw notFound();
-      const demo = (await getSetting(db, "store")).demoMode;
+      const demo = (await getSetting(db, "store")).demoMode || svc.env.DEMO_SITE;
       // Example reviews exist once per language; real reviews are shown in whatever language they were written.
       const rows = await db.review.findMany({
         where: { productId: p.id, status: "PUBLISHED", OR: demo ? [{ isDemo: false }, { isDemo: true, locale: req.ctx.locale }] : [{ isDemo: false }] },

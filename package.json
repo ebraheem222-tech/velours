@@ -33,6 +33,7 @@
     "test:api": "vitest run --project api",
     "test:unit": "vitest run --project shared",
     "measure": "node scripts/measure-vitals.mjs",
+    "cloud:setup": "npm run cloud:setup --workspace @velours/api --",
     "bench:3d": "tsx scripts/bench-3d.mts",
     "postinstall": "node -e \"require('fs').existsSync('apps/api/prisma/schema.prisma') && require('child_process').execSync('npm run db:generate --workspace @velours/api', { stdio: 'inherit' })\""
   },

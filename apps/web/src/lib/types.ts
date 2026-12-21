@@ -121,7 +121,7 @@ export interface Bootstrap {
   site: SiteDoc & { logo?: Media | null };
   theme: ThemeDoc;
   banners: BannersDoc & { promotions: { id: string; name: LocalizedText; percentOff: number }[] };
-  store: { currency: "ILS"; locales: string[]; defaultLocale: string; timezone: string; demoMode: boolean };
+  store: { currency: "ILS"; locales: string[]; defaultLocale: string; timezone: string; demoMode: boolean; demoSite?: boolean };
   tax: { enabled: boolean; ratePercent: number; pricesIncludeTax: boolean; label: LocalizedText };
   checkout: { deliveryEnabled: boolean; pickupEnabled: boolean; guestCheckout: boolean };
   categories: Category[];

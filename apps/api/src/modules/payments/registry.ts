@@ -11,7 +11,8 @@ export interface PaymentRegistry {
 }
 
 export function createPaymentRegistry(env: AppEnv, fetcher: typeof fetch = fetch): PaymentRegistry {
-  const sandboxAllowed = !env.isProduction && (env.isTest || env.ALLOW_SANDBOX_PAYMENTS || env.NODE_ENV === "development");
+  // In production only on a demo site, which refuses to start with real payment keys (config/env.ts).
+  const sandboxAllowed = env.DEMO_SITE || (!env.isProduction && (env.isTest || env.ALLOW_SANDBOX_PAYMENTS || env.NODE_ENV === "development"));
   const all: PaymentAdapter[] = [
     sandboxAdapter({ secret: env.appSecret, webUrl: env.PUBLIC_WEB_URL, enabled: sandboxAllowed }),
     stripeAdapter({ secretKey: env.STRIPE_SECRET_KEY, webhookSecret: env.STRIPE_WEBHOOK_SECRET }, fetcher),

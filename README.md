@@ -42,6 +42,7 @@ to use your own PostgreSQL: [docs/INSTALL.md](docs/INSTALL.md).
 | `npm run db:migrate` / `npm run db:seed` | Database changes / prepare roles, settings and demo data |
 | `npm run staff -- list` | Staff accounts from the command line (reset, unlock, add) |
 | `npm run assets:render` | Draws the demo pictures from the 3D cakes |
+| `npm run cloud:setup` | Fills the cloud demo (Supabase) with tables, catalogue and pictures ([docs/DEPLOY.md](docs/DEPLOY.md#a-demo-link)) |
 | `npm run db:pictures` | Puts redrawn or better-encoded demo pictures into a store that already exists |
 | `npm run assets:avif` | Makes the AVIF versions of the podium and the design's small pictures |
 | `docker compose up -d --build` | The whole store with PostgreSQL, Redis and HTTPS ([docs/DEPLOY.md](docs/DEPLOY.md)) |

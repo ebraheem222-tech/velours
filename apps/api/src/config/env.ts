@@ -44,6 +44,13 @@ const schema = z
 
     PAYMENT_PROVIDERS: z.string().default("sandbox"),
     ALLOW_SANDBOX_PAYMENTS: bool,
+    /**
+     * A public demo, for showing the store to somebody by link (docs/DEPLOY.md, "A demo link"): the
+     * test payment page works although NODE_ENV is production, the "demo store" notice cannot be
+     * switched off, and search engines are asked not to list the site. Refused together with the keys
+     * of a real payment provider, so a demo can never take real money, nor a real store fake money.
+     */
+    DEMO_SITE: bool,
     STRIPE_SECRET_KEY: z.string().optional(),
     STRIPE_WEBHOOK_SECRET: z.string().optional(),
     PAYPLUS_API_KEY: z.string().optional(),
@@ -80,7 +87,10 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env & { appSec
   if (env.isProduction) {
     if (!env.APP_SECRET || env.APP_SECRET.length < 32) problems.push("APP_SECRET must be at least 32 random characters");
     if (env.DATABASE_URL.includes("127.0.0.1:5450")) problems.push("DATABASE_URL points at the local development database");
-    if (env.paymentProviders.includes("sandbox")) problems.push("the sandbox payment provider cannot run in production");
+    if (env.paymentProviders.includes("sandbox") && !env.DEMO_SITE) problems.push("the sandbox payment provider cannot run in production");
+    if (env.DEMO_SITE && (env.STRIPE_SECRET_KEY || env.PAYPLUS_API_KEY || env.PAYPLUS_SECRET_KEY)) {
+      problems.push("DEMO_SITE shows the store with test payments: remove the real payment keys, or turn DEMO_SITE off");
+    }
     if (env.STORAGE_DRIVER === "s3" && (!env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY)) {
       problems.push("S3 storage needs S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY");
     }

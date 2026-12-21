@@ -22,7 +22,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     description: pickText(boot.site.seo.description, locale),
     alternates: { languages: Object.fromEntries(LOCALES.map((l) => [l, `/${l}`])) },
     openGraph: { siteName: name, locale, type: "website" },
-    robots: boot.preview ? { index: false, follow: false } : undefined,
+    // A preview, and a demo shown by link (DEMO_SITE), stay out of search engines.
+    robots: boot.preview || boot.store.demoSite ? { index: false, follow: false } : undefined,
   };
 }
 

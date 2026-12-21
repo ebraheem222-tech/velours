@@ -30,6 +30,9 @@ const config: NextConfig = {
   experimental: {
     optimizePackageImports: ["@velours/shared", "three", "@react-three/drei"],
   },
+  // On a platform that runs pages as functions (Vercel), a function carries only the files the build
+  // traced: the stylesheets are read at run time to find the typefaces to ask for (lib/font-preload.ts).
+  outputFileTracingIncludes: { "/*": ["./.next/static/chunks/*.css"] },
   turbopack: {
     // The AVIF versions of the store's own pictures (npm run assets:avif) are finished files: sent as
     // they are, by address (components/Art.tsx). Next's own picture handling does not read AVIF.
