@@ -12,9 +12,10 @@ import { fontFamily } from "./fonts";
  * so much narrower or wider than the store's that lines wrap differently, and the page would move
  * when the text typeface arrives. There both are asked for.
  *
- * Asking for them at low priority was tried (21 December 2026) and measured no faster in any
- * language: the page paints once these files are in, whatever their priority. Without them Arabic
- * paints 0.3 s sooner on a slow phone, but its lines move when they arrive (CLS 0.07).
+ * The page paints once these files are in, so their size counts: the Arabic ones are cut to what an
+ * Arabic line needs (scripts/arabic-fonts.py). Asking for them at low priority was tried (21 December
+ * 2026) and measured no faster in any language; not asking for them paints Arabic sooner on a slow
+ * phone, but its lines move when they arrive (CLS 0.07).
  */
 
 type Script = "arabic" | "hebrew" | "latin";

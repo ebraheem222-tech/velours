@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../fonts/arabic/arabic.css";
 
 /* Tailwind utilities read the active theme's variables (set per request in the root layout). */
 @theme inline {

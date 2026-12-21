@@ -82,6 +82,14 @@ const FONTS: Record<FontKey, { variable: string; cssVar: string; family: string 
   plexHebrew: { variable: plexHebrew.variable, cssVar: "--f-plex-hebrew", family: plexHebrew.style.fontFamily },
 };
 
+/*
+ * Two Arabic typefaces also come as small files of the store's own (fonts/arabic, made by
+ * scripts/arabic-fonts.py): the letters, spaces, digits and punctuation of an Arabic line, a third of
+ * what Google's files weigh together. They stand first in the list. The full typeface follows for
+ * everything else, such as an English word in the line, and is fetched only by a page that has it.
+ */
+const SMALL: Partial<Record<FontKey, string>> = { elMessiri: "Velours Messiri", readex: "Velours Readex" };
+
 /** Handwriting for a message piped on a cake in Latin letters (CakeWriting.tsx); not a theme font. */
 const piping = Dancing_Script({ display: "swap", preload: false, subsets: ["latin"], variable: "--f-piping" });
 
@@ -89,10 +97,11 @@ const piping = Dancing_Script({ display: "swap", preload: false, subsets: ["lati
 export const fontVariables = [...Object.values(FONTS).map((f) => f.variable), piping.variable].join(" ");
 
 export function fontVar(key: FontKey): string {
-  return `var(${FONTS[key].cssVar})`;
+  const small = SMALL[key];
+  return `${small ? `"${small}", ` : ""}var(${FONTS[key].cssVar})`;
 }
 
-/** The name the typeface has in the built stylesheet. */
+/** The name of the typeface's first file in the built stylesheet. */
 export function fontFamily(key: FontKey): string {
-  return FONTS[key].family.split(",")[0]!.replace(/["']/g, "").trim();
+  return SMALL[key] ?? FONTS[key].family.split(",")[0]!.replace(/["']/g, "").trim();
 }

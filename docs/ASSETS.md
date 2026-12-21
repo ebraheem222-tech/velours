@@ -49,6 +49,19 @@ the store itself; visitors' browsers never contact Google.
 | --- | --- | --- |
 | Bodoni Moda, Bellefair, Young Serif, Gilda Display, Marcellus, Familjen Grotesk, Jost, Outfit, Figtree, EB Garamond, Newsreader, Yeseva One; Dancing Script for messages written on cakes | Reem Kufi, Amiri, Marhey, Lateef, Aref Ruqaa, Readex Pro, IBM Plex Sans Arabic, El Messiri | Frank Ruhl Libre, Suez One, IBM Plex Sans Hebrew (Bellefair also covers Hebrew) |
 
+Readex Pro and El Messiri also come as small files of the store's own, in
+`apps/web/src/fonts/arabic`: cut from Google's files (kept in `assets/fonts/arabic`) to the letters,
+spaces, digits and punctuation of an Arabic line, so that an Arabic page fetches a third as much.
+The licence allows this; the copyright and licence notes stay inside every file. To make them again:
+
+```
+pip install fonttools brotli
+python scripts/arabic-fonts.py
+```
+
+A letter that the small files lack (an English word in an Arabic line) comes from the full typeface,
+which the browser fetches only for a page that has one.
+
 The licence forbids selling the font files on their own; using them in the store is exactly what
 it permits.
 

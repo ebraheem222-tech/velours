@@ -75,7 +75,7 @@ under 2.5 s, CLS under 0.1, INP under 200 ms.
 | Page | Phone LCP | Phone CLS | Phone INP | Desktop LCP | Desktop CLS | Desktop INP | JavaScript |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Home, English | 924 ms (988) | 0.000 | 112 ms | 296 ms (340) | 0.000 | 48 ms | 192 KB; on computers the film follows once the page is quiet (281 KB, was 316) |
-| Home, Arabic | 1288 ms (1352) | 0.000 | 80 ms | 352 ms (368) | 0.000 | 40 ms | same |
+| Home, Arabic | 1180 ms (1352) | 0.000 | 112 ms | 344 ms (368) | 0.000 | 56 ms | same |
 | Home, Hebrew | 1104 ms (1156) | 0.000 | – | 296 ms (340) | 0.000 | – | same |
 | Shop | 1188 ms (1204) | 0.000 | 136 ms | 308 ms | 0.000 | 40 ms | 178 KB |
 | Product | 1148 ms | 0.000 | 56 ms | 292 ms (300) | 0.000 | 24 ms | 181 KB |
@@ -126,8 +126,9 @@ What changed on 21 December, first round:
   later: the styles travel twice in the page (once more in the data that wakes it up), Arabic text
   moved when its typeface arrived (CLS 0.07), and the browser's cache of style files is lost. On 4G
   the two ways were within 0.07 s of each other on every page.
-- Arabic is the slowest homepage on the slow phone, and the reason is its typefaces, measured on
-  21 December 2026 (same build, same data, every variant served the same way, middle of three runs):
+- Arabic is the slowest homepage on the slow phone, and the reason was its typefaces, measured on
+  21 December 2026 (same build, same data, every variant served the same way, middle of three runs;
+  the typefaces were made smaller the same evening, see the next point):
   - English asks for one typeface at once (the headline's, 11 KB); Arabic asks for two (headline and
     text, 22 KB each), because the phone's own Arabic letters are much wider or narrower than the
     store's and lines would wrap again when the typeface arrives. The page paints once they are in.
@@ -139,6 +140,25 @@ What changed on 21 December, first round:
   - Not the cause: the page itself (37.9 KB against 35.6: Arabic letters take two bytes each, yet
     it arrives at 0.36 s against 0.34 s) and the work of shaping Arabic letters (about 20 ms of main
     thread before the first paint, as in English).
+- Smaller Arabic typefaces (`scripts/arabic-fonts.py`, `apps/web/src/fonts/arabic`): Readex Pro and
+  El Messiri cut to what an Arabic line is made of (letters, spaces, digits, punctuation) in the
+  weights the store draws. An Arabic page on a phone now fetches two files, 31 KB, instead of four,
+  99 KB (43 KB where a customer's review is quoted in the headline typeface). Old and new build side
+  by side, taking turns, middle of 9 to 23 runs on the slow phone; two copies of the same build
+  differ by up to 0.1 s this way, so only the first three rows are a difference:
+
+  | Page | First paint before | after | Lines moved (CLS) before | after |
+  | --- | --- | --- | --- | --- |
+  | Home, Arabic | 1312 ms (1296 to 1452) | 1168 ms (1048 to 1272) | 0.000 | 0.000 |
+  | Shop, Arabic | 1372 ms | 1256 ms | up to 0.068 | 0.000 |
+  | Product, Arabic | 1516 ms | 1344 ms | 0.000 | 0.000 |
+  | Cake builder, Arabic | 1052 ms | 1064 ms | 0.008 | 0.000 |
+  | Home, English (not changed) | 944 ms | 932 ms | 0.000 | 0.000 |
+  | Home, Hebrew (not changed) | 1112 ms | 1032 ms | 0.000 | 0.000 |
+
+  The text looks the same: over seven Arabic pages on a phone and a computer, none of 1,568 pieces of
+  text changed its width, its place or where it wraps; screenshots compare at SSIM 0.9998 to 1.0000;
+  the outlines differ from Google's by at most 2 thousandths of the letter size, from rounding.
 
 The bag's earliest date used to be worked out in the browser and kept its last sentence back until
 2.4 seconds; the server now sends it with the page.
