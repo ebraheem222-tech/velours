@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Velours REST API (Express 5, Prisma, PostgreSQL, optional Redis + BullMQ).",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "tsx watch --clear-screen=false src/server.ts",
     "build": "prisma generate && node build.mjs",

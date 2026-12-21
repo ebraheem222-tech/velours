@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Velours storefront (Next.js).",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev -p 3050",
     "build": "next build",

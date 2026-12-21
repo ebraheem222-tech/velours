@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "description": "Velours admin: orders, kitchen, catalogue, content and settings (Next.js, served at /admin).",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev -p 3060",
     "build": "next build",
