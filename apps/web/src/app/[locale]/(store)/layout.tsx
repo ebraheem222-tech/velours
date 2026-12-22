@@ -1,6 +1,7 @@
 import "@/styles/store.css";
 import "@/styles/pages.css";
 import "@/styles/motion.css";
+import "@/styles/basket.css";
 import "@/styles/rose.css";
 import { notFound } from "next/navigation";
 import { isLocale, pickText, type ThemeDefinition } from "@velours/shared";
@@ -47,9 +48,10 @@ export default async function StoreLayout({ children, params }: { children: Reac
         {children}
       </main>
       <Footer boot={boot} locale={locale} m={m} />
+      {/* Before the bag's panel: going from one to the other, this has to close first. */}
+      <QuickView />
       <CartDrawer />
       <SearchOverlay popular={nav.slice(0, 6)} />
-      <QuickView />
       <MobileMenu categories={nav} />
       <Toasts />
       <Stagecraft />

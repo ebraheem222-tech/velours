@@ -5,6 +5,7 @@ import { api } from "@/lib/client-api";
 import { errorText, fmt } from "@/lib/fmt";
 import { useCartMutation } from "@/lib/hooks";
 import { useStore } from "@/lib/store-context";
+import { useUi } from "@/lib/ui-store";
 import type { Cart, CartLine } from "@/lib/types";
 import { Picture } from "../Picture";
 import { IconMinus, IconPlus } from "../Icons";
@@ -22,6 +23,7 @@ function LineArt({ line, priority }: { line: CartLine; priority?: boolean }) {
 /** `eager`: how many of the first photos to fetch straight away (those that are on screen at once). */
 export function CartLines({ cart, compact, eager = 0 }: { cart: Cart; compact?: boolean; eager?: number }) {
   const { m, text, money, href } = useStore();
+  const lastAdded = useUi((s) => s.lastAdded);
   const update = useCartMutation(({ id, quantity }: { id: string; quantity: number }) => api<Cart>(`/cart/items/${id}`, { method: "PATCH", body: { quantity } }));
   const remove = useCartMutation((id: string) => api<Cart>(`/cart/items/${id}`, { method: "DELETE" }));
   const busy = update.isPending || remove.isPending;
@@ -30,7 +32,7 @@ export function CartLines({ cart, compact, eager = 0 }: { cart: Cart; compact?: 
       {cart.lines.map((line, index) => {
         const productHref = line.type === "CUSTOM_CAKE" ? href("/build") : href(`/p/${line.slug}`);
         return (
-          <li key={line.id} className="flex gap-4 py-5">
+          <li key={line.id} className="flex gap-4 py-5" data-newest={line.id === lastAdded ? "true" : undefined}>
             <Link href={productHref} className={`media shrink-0 ${compact ? "h-20 w-20" : "h-24 w-24 sm:h-28 sm:w-28"}`} tabIndex={-1} aria-hidden="true">
               <LineArt line={line} priority={index < eager} />
             </Link>

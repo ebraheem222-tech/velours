@@ -1,0 +1,194 @@
+/* ——— The small basket (components/cart/MiniBasket.tsx, lib/basket.ts) ———
+   Sized by its font: it is 12em wide. The wicker is honey-coloured in every theme, the cloth in it and
+   the sugar take the theme's own colours. */
+.basket {
+  --wk-light: #f3cf95;
+  --wk-mid: #d69d59;
+  --wk-deep: #8f5a2a;
+  --wk-dark: #4a2a13;
+  --bk-cloth: color-mix(in oklab, var(--c-surface) 92%, #fff);
+  --bk-cloth-low: color-mix(in oklab, var(--c-surface) 78%, var(--c-accent));
+  position: relative;
+  flex: none;
+  width: 12em;
+  height: 9.6em;
+  font-size: 0.66rem;
+  line-height: 0;
+}
+[data-mode="dark"] .basket {
+  --wk-light: #dcb37a;
+  --wk-mid: #b57f45;
+  --wk-deep: #6f4420;
+  --wk-dark: #2c170a;
+}
+.basket-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 96%;
+}
+.basket-body::after {
+  /* What it stands on. */
+  content: "";
+  position: absolute;
+  inset: auto 14% -3% 14%;
+  z-index: -1;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(40 10 20 / 0.34), transparent);
+}
+.basket-back,
+.basket-front {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.basket-cloth {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+}
+/* The cakes stand between the two halves, their lower part inside. */
+.basket-cakes {
+  position: absolute;
+  inset: 0;
+  /* Their order among themselves is their own; the front of the basket is before all of them. */
+  z-index: 0;
+}
+.basket-cake {
+  position: absolute;
+  left: 50%;
+  top: 0.35em;
+  width: calc(6.5em * var(--size));
+  aspect-ratio: 1;
+  transform: translate(calc(-50% + var(--x) * 2.75em), calc(var(--y) * 1em)) rotate(var(--turn));
+}
+.basket-cake-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 90%;
+}
+.basket-cake-art :is(picture, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.basket-photo img {
+  border-radius: 50%;
+}
+.basket-cake[data-waiting] {
+  visibility: hidden;
+}
+/* Sugar: at rest there is none. */
+.basket-sugar {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+}
+.basket-sugar > i,
+.flight > i {
+  position: absolute;
+  width: 0.62em;
+  height: 0.62em;
+  margin: -0.31em;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0;
+  box-shadow: 0 0 0 0.5px rgb(120 40 70 / 0.25);
+}
+:is(.basket-sugar, .flight) > i[data-tone="1"] {
+  background: var(--c-accent);
+}
+:is(.basket-sugar, .flight) > i[data-tone="2"] {
+  background: #f0bf6a;
+}
+
+/* The cake in the air, over everything, the open panel too. */
+.flight {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+  pointer-events: none;
+  font-size: 0.85rem;
+}
+.flight > :is(span, i) {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.flight span {
+  display: block;
+  width: 0;
+  height: 0;
+  will-change: transform;
+}
+.flight img {
+  max-width: none;
+  object-fit: contain;
+  will-change: transform;
+  filter: drop-shadow(0 18px 18px rgb(50 10 25 / 0.3));
+}
+
+/* Beside its title, in the bag's panel. */
+.cart-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 2.4rem 1.5rem 0.75rem;
+}
+/* On a low screen the list needs the room. */
+@media (max-height: 38rem) {
+  .cart-head {
+    padding-block: 0.75rem 0.25rem;
+  }
+  .cart-head .basket {
+    font-size: 0.42rem;
+  }
+}
+/* An empty one waits for something, and is a little larger. */
+.basket-empty {
+  font-size: 0.95rem;
+  margin-inline: auto;
+}
+
+/* The basket in the header: its cake comes up when the first thing is put in. */
+.icon-basket {
+  overflow: visible;
+  transform-origin: 50% 90%;
+}
+.icon-basket-cake {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transform: translateY(35%) scale(0.4);
+  opacity: 0;
+  transition:
+    transform 0.55s cubic-bezier(0.3, 1.7, 0.5, 1),
+    opacity 0.2s;
+}
+/* The number keeps clear of the cake. */
+.icon-basket + .badge {
+  top: 0;
+  inset-inline-end: -0.15rem;
+}
+[data-filled] > .icon-basket-cake {
+  transform: none;
+  opacity: 1;
+}
+
+/* Under the button of the quick view. */
+.added-row {
+  scroll-margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.25rem;
+}

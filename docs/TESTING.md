@@ -22,7 +22,7 @@ sandbox provider.
 
 ## What the tests cover
 
-209 automatic tests (Vitest) and 37 browser tests (Playwright), all passing on 21 December 2026. On a
+209 automatic tests (Vitest) and 46 browser tests (Playwright), all passing on 21 and 22 December 2026. On a
 brand-new database the admin test needs one order to open: run the purchase test first.
 
 | File | Tests | What it proves |
@@ -53,6 +53,7 @@ brand-new database the admin test needs one order to open: run the purchase test
 | `tests/e2e/sections.spec.ts` | 3 | The homepage arrives with its first screen and fetches the rest while scrolling, without errors; search engines get every section at once; robots asking for `/.env`, `*.php` or `/wp-admin` get nothing |
 | `tests/e2e/languages.spec.ts` | 3 | Arabic and Hebrew right to left, English left to right, seven pages each on a phone screen: correct direction, nothing wider than the screen, no errors |
 | `tests/e2e/motion.spec.ts` | 11 | The curtain is live on a first visit and after coming from another page; the film of the cake plays on a computer and on a phone (one caption at a time), hides the page's header while it runs and gives it back, without any security-policy error; the hero keeps its picture; a phone gets the sugar dust, the searching lights and the drifting pieces, sees each part of the page arrive with nothing left hidden (also in a browser without scroll-driven animation; without scripts everything is in place), and opens the curtain of the collection in the middle of its screen, also when it was scrolled before the scripts arrived; "reduce motion" gets the still curtain, the still picture and the stages as a list |
+| `tests/e2e/basket.spec.ts` | 9 | A cake put in the bag flies from its picture into the small basket, on a computer and a phone: it ends where the cake in the basket stands and is not cut off at the top on the last part of its way; the quick view stays open and has its own basket, and a second cake moves nothing under the visitor's hand; from there to the bag the page behind holds still and the keyboard comes back; of two sizes of one product the one just put in answers; an empty bag shows an empty basket; "Buy now", pressed again and again on a slow line, buys one and goes to the checkout with nothing over it; "reduce motion" gets the cake in the basket at once |
 | `tests/e2e/theme.spec.ts` | 10 | The light and dark switch changes the store and is kept across pages and languages; cards cut their cake open for pointer, keyboard and scrolling on a phone, one at a time, while names and prices stay put; a pressed card opens its product, its cake travels there and the page is drawn while it changes; the hero names every layer of its cake within the screen; the invitation to design a cake changes colour; "reduce motion" opens with the curtain drawn back; no Arabic text under 13.5 px on five phone pages |
 
 ### Not covered by automatic tests

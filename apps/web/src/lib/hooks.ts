@@ -1,11 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { pictureSpot, smallPicture } from "./basket";
 import { api, ApiError } from "./client-api";
 import { errorText } from "./fmt";
 import { useStore } from "./store-context";
 import { useUi } from "./ui-store";
-import type { Cart, Me, ProductCard, ProductRef } from "./types";
+import type { Cart, CartLine, Me, ProductCard, ProductRef } from "./types";
 
 /** The bag. `initial` is the bag the server already read for this page, so it shows at once. */
 export function useCart(initial?: Cart) {
@@ -23,18 +24,35 @@ export interface AddLine {
   options?: Record<string, string[]>;
   inscription?: string;
   cake?: unknown;
+  /** On to the checkout: the bag is not shown first. */
+  buyNow?: boolean;
 }
 
+let arrivals = 0;
+
+/** The line something was just put in: a new one, or one there are more of now. */
+function changedLine(now: Cart, before: Cart | undefined, productId: string): CartLine | undefined {
+  const lines = now.lines.filter((l) => l.productId === productId).reverse();
+  return lines.find((l) => l.quantity > (before?.lines.find((b) => b.id === l.id)?.quantity ?? 0)) ?? lines[0];
+}
+
+/** Puts something in the bag; its cake then flies into the small basket (components/cart/MiniBasket.tsx). */
 export function useAddToCart(opts: { openDrawer?: boolean } = { openDrawer: true }) {
   const qc = useQueryClient();
   const { m } = useStore();
   const ui = useUi();
   return useMutation({
-    mutationFn: (line: AddLine) => api<Cart>("/cart/items", { method: "POST", body: { options: {}, ...line } }),
-    onSuccess: (cart) => {
+    mutationFn: ({ buyNow: _, ...line }: AddLine) => api<Cart>("/cart/items", { method: "POST", body: { options: {}, ...line } }),
+    onSuccess: (cart, { productId, buyNow }) => {
+      const line = changedLine(cart, qc.getQueryData<Cart>(["cart"]), productId);
       qc.setQueryData(["cart"], cart);
+      ui.set({ lastAdded: line?.id ?? null });
+      if (buyNow) return;
+      // Where its picture is has to be known before the bag's panel covers the page.
+      const { from, picture } = pictureSpot(productId);
+      const image = line?.image;
+      ui.set({ arrival: { id: ++arrivals, at: performance.now(), productId, from, picture: picture ?? (image ? smallPicture(image.sources, image.url) : null) } });
       if (opts.openDrawer) ui.set({ cartOpen: true, quickView: null });
-      else ui.toast({ text: m.common.added, tone: "ok" });
     },
     onError: (e) => ui.toast({ text: errorText(m, e instanceof ApiError ? e.code : undefined), tone: "error" }),
   });

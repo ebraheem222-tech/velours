@@ -1,6 +1,7 @@
 "use client";
 
 import { create } from "zustand";
+import type { Arrival } from "./basket";
 
 interface Toast {
   id: number;
@@ -14,8 +15,11 @@ interface UiState {
   searchOpen: boolean;
   menuOpen: boolean;
   quickView: string | null;
+  /** A cake on its way into the small basket (lib/basket.ts), and the bag's line that something was put in last. */
+  arrival: Arrival | null;
+  lastAdded: string | null;
   toasts: Toast[];
-  set: (s: Partial<Pick<UiState, "cartOpen" | "searchOpen" | "menuOpen" | "quickView">>) => void;
+  set: (s: Partial<Pick<UiState, "cartOpen" | "searchOpen" | "menuOpen" | "quickView" | "arrival" | "lastAdded">>) => void;
   toast: (t: Omit<Toast, "id">) => void;
   dismiss: (id: number) => void;
 }
@@ -27,6 +31,8 @@ export const useUi = create<UiState>((set) => ({
   searchOpen: false,
   menuOpen: false,
   quickView: null,
+  arrival: null,
+  lastAdded: null,
   toasts: [],
   set: (s) => set(s),
   toast: (t) => {

@@ -73,7 +73,7 @@ export function Gallery({ product, look, otherLook, colours }: { product: Produc
 
   return (
     <div className="gallery">
-      <div className="gallery-stage" data-kind={view?.kind} style={colours}>
+      <div className="gallery-stage" data-kind={view?.kind} data-fly={product.id} style={colours}>
         <Pour wide />
         {!view ? (
           product.anatomy ? <CakeIllustration anatomy={product.anatomy} title={name} className="h-full w-full" /> : null

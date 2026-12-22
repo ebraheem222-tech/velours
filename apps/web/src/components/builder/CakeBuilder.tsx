@@ -133,7 +133,7 @@ export function CakeBuilder({ catalog, productId, look }: { catalog: BuilderCata
     <Ctx.Provider value={{ catalog, name }}>
     <div className="builder wrap">
       <div className="builder-stage-col">
-        <div className="builder-stage">
+        <div className="builder-stage" data-fly={productId}>
           {webgl ? (
             <Stage spec={spec} look={look} label={label} interactive scene="builder" cut={VIEWS[view].cut} azimuth={VIEWS[view].azimuth} elevation={VIEWS[view].elevation} zoom={1.42} className="h-full w-full" />
           ) : (

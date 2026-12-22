@@ -28,7 +28,7 @@ export function QuickView() {
         </div>
       ) : (
         <div className="grid gap-8 p-6 sm:p-8 md:grid-cols-2">
-          <div className="media aspect-square">
+          <div className="media aspect-square" data-fly={p.id}>
             <ProductArt product={p} locale={locale} sizes="(min-width: 768px) 30vw, 80vw" />
           </div>
           <div>

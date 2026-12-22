@@ -345,6 +345,14 @@ never move.
   the lean of a card towards the pointer has no counterpart. The film has no cinema bars on phones, where
   its captions stand, and the layers of the hero's cake are a list there.
 - Pressing a card carries its cake across to the product page.
+- Something put in the bag flies there: its cake is lifted off its picture, goes over in a bow, small
+  early and on the screen from the top of its bow on (it sets out from behind the edge when its picture
+  is scrolled away), and drops into a small wicker basket (`cart/MiniBasket.tsx`,
+  `lib/basket.ts`), which gives way and springs back while sugar jumps out. The basket holds the
+  visitor's own cakes, the newest in front. It stands beside the title of the bag's panel, under the
+  button of the quick view, and empty where the bag is. The one in the header has a cake looking out
+  once there is something in it, and hops when the panel closes over something new. The bag itself is
+  up to date before any of this begins: nobody waits for it.
 - However fast the page is thrown up or down, the film shows whole pictures only, never one stretched to
   where the camera has got to (`three/leash.ts`).
 - Visitors whose device asks for reduced motion get none of it; nothing is lost but the movement.

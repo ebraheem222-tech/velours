@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import { fmt } from "@/lib/fmt";
 import { leadText } from "@/lib/format";
-import { useAddToCart } from "@/lib/hooks";
+import { useAddToCart, useCart } from "@/lib/hooks";
 import { setInscription as showOnCake } from "@/lib/inscription";
 import { useStore } from "@/lib/store-context";
 import type { ProductDetail } from "@/lib/types";
+import { useUi } from "@/lib/ui-store";
+import { MiniBasket } from "../cart/MiniBasket";
 import { IconMinus, IconPlus } from "../Icons";
 
 /**
@@ -33,6 +35,11 @@ export function BuyBox({ product, compact }: { product: ProductDetail; compact?:
   useEffect(() => () => showOnCake(product.id, ""), [product.id]);
   const [quantity, setQuantity] = useState(1);
   const [buyNow, setBuyNow] = useState(false);
+  /** In the quick view: something of this has been put in the bag. */
+  const [added, setAdded] = useState(false);
+  // Until the checkout is there this page stays live, and a second press would buy a second cake.
+  const [leaving, leave] = useTransition();
+  const busy = add.isPending || leaving;
   // On phones a bar with the price and the button stays at the bottom once the main button scrolls away.
   const actions = useRef<HTMLDivElement>(null);
   const [showBar, setShowBar] = useState(false);
@@ -71,8 +78,8 @@ export function BuyBox({ product, compact }: { product: ProductDetail; compact?:
   const submit = (now: boolean) => {
     setBuyNow(now);
     add.mutate(
-      { productId: product.id, variantId: variant?.id ?? null, quantity, options, inscription: inscription.trim() || undefined },
-      { onSuccess: () => now && router.push(href("/checkout")) },
+      { productId: product.id, variantId: variant?.id ?? null, quantity, options, inscription: inscription.trim() || undefined, buyNow: now },
+      { onSuccess: () => (now ? leave(() => router.push(href("/checkout"))) : setAdded(true)) },
     );
   };
 
@@ -178,29 +185,59 @@ export function BuyBox({ product, compact }: { product: ProductDetail; compact?:
       <p className="small muted -mt-2">{fmt(m.product.lead, { n: leadText(product.leadTimeHours, m.product, locale) })}</p>
 
       <div ref={actions} className={`grid gap-2 ${compact ? "" : "sm:grid-cols-2"}`}>
-        <button type="submit" className="btn btn-primary" disabled={!canBuy || add.isPending}>
-          {add.isPending && !buyNow ? <span className="spinner" /> : null}
+        <button type="submit" className="btn btn-primary" disabled={!canBuy || busy}>
+          {busy && !buyNow ? <span className="spinner" /> : null}
           {product.available ? m.common.addToBag : m.product.soldOut}
         </button>
         {!compact ? (
-          <button type="button" className="btn btn-quiet" disabled={!canBuy || add.isPending} onClick={() => submit(true)}>
-            {add.isPending && buyNow ? <span className="spinner" /> : null}
+          <button type="button" className="btn btn-quiet" disabled={!canBuy || busy} onClick={() => submit(true)}>
+            {busy && buyNow ? <span className="spinner" /> : null}
             {m.product.buyNow}
           </button>
         ) : null}
       </div>
+      {compact ? (
+        <p className="sr-only" role="status">
+          {added && add.isSuccess ? m.common.added : ""}
+        </p>
+      ) : null}
+      {compact && added && !add.isError ? <Added /> : null}
       {!compact ? (
         <div className="buy-bar" data-show={showBar} aria-hidden={!showBar}>
           <div className="min-w-0">
             <p className="truncate text-sm">{text(product.name)}</p>
             <p className="num font-medium">{money(unit * quantity)}</p>
           </div>
-          <button type="submit" className="btn btn-primary" disabled={!canBuy || add.isPending} tabIndex={showBar ? 0 : -1}>
-            {add.isPending ? <span className="spinner" /> : null}
+          <button type="submit" className="btn btn-primary" disabled={!canBuy || busy} tabIndex={showBar ? 0 : -1}>
+            {busy ? <span className="spinner" /> : null}
             {product.available ? m.common.addToBag : m.product.soldOut}
           </button>
         </div>
       ) : null}
     </form>
+  );
+}
+
+/** In the quick view, which stays open: the small basket under the button takes the cake. */
+function Added() {
+  const { m } = useStore();
+  const { data: cart } = useCart();
+  const set = useUi((s) => s.set);
+  const coming = useUi((s) => s.arrival?.id);
+  const row = useRef<HTMLDivElement>(null);
+  // In sight before the cake sets out: where it is going is measured right after this.
+  useLayoutEffect(() => {
+    if (coming) row.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [coming]);
+  return (
+    <div ref={row} className="added-row">
+      <MiniBasket cart={cart} />
+      <div>
+        <p className="font-medium">{m.common.added}</p>
+        <button type="button" className="link small mt-1" onClick={() => set({ cartOpen: true, quickView: null })}>
+          {m.cart.viewBag}
+        </button>
+      </div>
+    </div>
   );
 }

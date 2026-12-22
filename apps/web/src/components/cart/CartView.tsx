@@ -12,6 +12,7 @@ import { useStore } from "@/lib/store-context";
 import type { Availability, Cart } from "@/lib/types";
 import { IconClose } from "../Icons";
 import { CartLines, CartTotals } from "./CartLines";
+import { MiniBasket } from "./MiniBasket";
 
 /** The bag page: lines on one side; codes, totals and the way to checkout on the other. */
 export function CartView({ initial, initialDay }: { initial?: Cart; /** The earliest day for the bag as it arrived. */ initialDay?: string | null }) {
@@ -47,6 +48,7 @@ export function CartView({ initial, initialDay }: { initial?: Cart; /** The earl
   if (!hasLines) {
     return (
       <div className="wrap empty-state">
+        <MiniBasket cart={cart} className="basket-empty !ms-0 mb-6" />
         <p className="display t-2">{m.cart.empty}</p>
         <p className="muted mt-3 max-w-[48ch]">{m.cart.emptyHint}</p>
         <div className="mt-8 flex flex-wrap gap-3">

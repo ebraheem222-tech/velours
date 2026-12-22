@@ -12,10 +12,16 @@ const base = (size = 22) => ({
   "aria-hidden": true,
 });
 
-export const IconBag = ({ className, size }: P) => (
-  <svg {...base(size)} className={className}>
-    <path d="M5 8h14l-1 12H6L5 8Z" />
-    <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+/** A small basket; once there is something in it, a cake looks out. */
+export const IconBasket = ({ className, size, filled }: P & { filled?: boolean }) => (
+  <svg {...base(size)} className={`icon-basket ${className ?? ""}`} data-filled={filled ? "true" : undefined}>
+    <path d="M6.6 10.5C6.6 5.8 8.8 3.3 12 3.3s5.4 2.5 5.4 7.2" />
+    <g className="icon-basket-cake" stroke="none" fill="var(--c-accent)">
+      <path d="M8.4 10.5V9.1c0-1.3 1.6-2.2 3.6-2.2s3.6.9 3.6 2.2v1.4Z" />
+      <circle cx="12" cy="5.9" r="1.15" />
+    </g>
+    <path d="M3.5 10.5h17M5 10.5l1.25 8a1.6 1.6 0 0 0 1.6 1.35h8.3a1.6 1.6 0 0 0 1.6-1.35L19 10.5" />
+    <path d="M5.7 14.7h12.6M9.7 10.8l.5 8.7M14.3 10.8l-.5 8.7" strokeWidth="1" opacity=".6" />
   </svg>
 );
 export const IconSearch = ({ className, size }: P) => (

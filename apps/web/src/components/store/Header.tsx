@@ -4,11 +4,12 @@ import { CardLink as Link } from "./CardLink";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LOCALE_NAMES, LOCALES, type LocalizedText } from "@velours/shared";
+import { hop } from "@/lib/basket";
 import { useCart, useMe, useWishlist } from "@/lib/hooks";
 import { useStore } from "@/lib/store-context";
 import { useUi } from "@/lib/ui-store";
 import { ThemeSwitch } from "./ThemeSwitch";
-import { IconBag, IconChevron, IconHeart, IconMenu, IconSearch, IconUser } from "../Icons";
+import { IconBasket, IconChevron, IconHeart, IconMenu, IconSearch, IconUser } from "../Icons";
 
 export interface NavCategory {
   slug: string;
@@ -113,6 +114,15 @@ export function Header({ categories, storeName }: { categories: NavCategory[]; s
     return () => window.removeEventListener("scroll", on);
   }, []);
   const count = cart.data?.count ?? 0;
+  // The basket up here hops when something was put in, once the panel that covered it is closed.
+  const basket = useRef<HTMLButtonElement>(null);
+  const seen = useRef<number | null>(null);
+  const covered = ui.cartOpen || ui.quickView !== null;
+  useEffect(() => {
+    if (covered || !cart.data) return;
+    if (seen.current !== null && count > seen.current && basket.current) hop(basket.current);
+    seen.current = count;
+  }, [covered, count, cart.data]);
   const saved = wish.data?.length ?? 0;
 
   const nav = (
@@ -154,8 +164,8 @@ export function Header({ categories, storeName }: { categories: NavCategory[]; s
         <IconHeart />
         {saved > 0 ? <span className="badge">{saved}</span> : null}
       </Link>
-      <button type="button" className="icon-btn" aria-label={`${m.common.bag} (${count})`} onClick={() => ui.set({ cartOpen: true })}>
-        <IconBag />
+      <button ref={basket} type="button" className="icon-btn" aria-label={`${m.common.bag} (${count})`} onClick={() => ui.set({ cartOpen: true })}>
+        <IconBasket filled={count > 0} />
         {count > 0 ? (
           <span key={count} className="badge badge-pop">
             {count}
