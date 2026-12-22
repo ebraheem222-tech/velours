@@ -1,0 +1,168 @@
+/* ——— From one of a product's pictures to the next (components/product/Turn.tsx, lib/turn.ts) ———
+   The pictures lie on top of each other in the stage; the next one waits unseen until it is loaded and
+   something covers the change. Steel and gold are the same in every theme, the glaze is the cake's own. */
+.gallery-view {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+}
+.gallery-zoom[data-waiting],
+.gallery-view[data-waiting] {
+  visibility: hidden;
+}
+.turn {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+/* Clipped, not scrolled: what flies out of a box that could scroll moves the rest of it on a page
+   written from right to left (Chrome then draws the still parts beside their place). */
+.turn,
+.gallery-stage {
+  overflow: clip;
+}
+.turn {
+  direction: ltr;
+}
+.turn-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The knife, the cake server and the piece. */
+.turn-way,
+.turn-rest,
+.turn-piece {
+  position: absolute;
+  inset: 0;
+}
+.turn-piece picture,
+.turn-piece img {
+  width: 100%;
+  height: 100%;
+}
+.turn-server {
+  filter: drop-shadow(0 0.5rem 0.6rem rgb(40 12 16 / 0.35));
+}
+.turn[data-act="cut"] .turn-server,
+.turn[data-act="cut"] .turn-knife,
+.turn-crumb {
+  opacity: 0;
+}
+.turn-grip {
+  fill: var(--c-accent);
+  stroke: color-mix(in oklab, var(--c-accent) 60%, #000);
+  stroke-width: 0.25;
+}
+.turn-gleam {
+  fill: #fff;
+  opacity: 0.4;
+}
+.turn-bolster {
+  fill: #e2b659;
+  stroke: #9a6d22;
+  stroke-width: 0.2;
+}
+.turn-seam {
+  fill: none;
+  stroke: rgb(38 14 10 / 0.6);
+  stroke-width: 0.4;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+.turn[data-act="cut"] .turn-seam {
+  stroke-dashoffset: 1;
+}
+.turn[data-act="mend"] .turn-way,
+.turn[data-act="mend"] .turn-seams,
+.turn-rest {
+  opacity: 0;
+}
+
+/* The glaze. */
+.turn-coat {
+  --g: var(--fl-base, var(--c-accent));
+  --g-hi: color-mix(in oklab, var(--g) 62%, var(--fl-light, #fff));
+  --g-lo: color-mix(in oklab, var(--g) 58%, var(--fl-deep, #000));
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(var(--tall) * 100%);
+  transform: translateY(-101%);
+  will-change: transform;
+}
+.turn-coat-back {
+  --g: color-mix(in oklab, var(--fl-base, var(--c-accent)) 55%, var(--fl-deep, #000));
+}
+.turn-body {
+  fill: var(--g);
+}
+.turn-hi {
+  stop-color: var(--g-hi);
+}
+.turn-lo {
+  stop-color: var(--g-lo);
+}
+.turn-white {
+  stop-color: #fff;
+}
+.turn-light-hi {
+  opacity: 0.75;
+}
+.turn-light-lo {
+  opacity: 0.6;
+}
+.turn-light-white {
+  opacity: 0.3;
+}
+.turn-shade {
+  fill: var(--g-lo);
+  opacity: 0.7;
+}
+.turn-gloss {
+  fill: #fff;
+  opacity: 0.42;
+}
+.turn-glint {
+  fill: #fff;
+  opacity: 0.85;
+}
+.turn-rim {
+  fill: none;
+  stroke: var(--g-hi);
+  stroke-width: 0.9;
+  opacity: 0.85;
+}
+.turn-strewn {
+  fill: #fff6ea;
+}
+.turn-strewn[data-tone="1"] {
+  fill: #e5b04c;
+}
+.turn-strewn[data-tone="2"] {
+  fill: #f4a3b8;
+}
+/* Only when the next picture lets itself be waited for. */
+.turn-wait {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  color: var(--fl-light, #fff);
+}
+.turn[data-holding] .turn-wait {
+  display: grid;
+  animation: turn-wait 0.3s 0.5s both;
+}
+@keyframes turn-wait {
+  from {
+    opacity: 0;
+  }
+}

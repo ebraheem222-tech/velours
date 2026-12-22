@@ -25,7 +25,7 @@ export function pictureSpot(productId: string): Pick<Arrival, "from" | "picture"
   const el = document.querySelector<HTMLElement>(`dialog[open] ${its}`) ?? document.querySelector<HTMLElement>(its);
   const r = el?.getBoundingClientRect();
   if (!el || !r?.width) return { from: null, picture: null };
-  const img = [...el.querySelectorAll("img")].find((i) => i.complete && i.naturalWidth > 0 && i.currentSrc && getComputedStyle(i).opacity !== "0");
+  const img = [...el.querySelectorAll("img")].find((i) => i.complete && i.naturalWidth > 0 && i.currentSrc && getComputedStyle(i).opacity !== "0" && getComputedStyle(i).visibility !== "hidden");
   const size = Math.min(r.width, r.height);
   // Off the screen, it sets out from just behind the edge.
   const y = Math.min(window.innerHeight + size * 0.2, Math.max(-size * 0.6, r.top + r.height / 2));

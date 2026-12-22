@@ -2,6 +2,7 @@ import "@/styles/store.css";
 import "@/styles/pages.css";
 import "@/styles/motion.css";
 import "@/styles/basket.css";
+import "@/styles/turn.css";
 import "@/styles/rose.css";
 import { notFound } from "next/navigation";
 import { isLocale, pickText, type ThemeDefinition } from "@velours/shared";

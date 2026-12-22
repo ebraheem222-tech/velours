@@ -345,6 +345,16 @@ never move.
   the lean of a card towards the pointer has no counterpart. The film has no cinema bars on phones, where
   its captions stand, and the layers of the hero's cake are a list there.
 - Pressing a card carries its cake across to the product page.
+- On the product page one picture gives way to the next as a cake would (`product/Turn.tsx`,
+  `lib/turn.ts`), in about a second and a half. From the whole cake to the cake cut open, a knife makes
+  two cuts and the piece comes out towards the viewer on a cake server; back again, it slides into its
+  place. The knife, the server and the piece's way are worked out with the picture's own camera
+  (`lib/slice.ts`), so this is for the store's own drawings of round cakes. Every other pair, and the
+  3D view, changes under glaze in the cake's own colour that runs down over the one and off the other;
+  a picture or a 3D view that is still loading is waited for under it, three seconds at most. The button
+  answers at once. Choosing again hurries the change along and ends the waiting, so what comes out is what
+  is wanted by then. A message on the cake goes with the piece, and stays beside it until the piece leaves.
+  Things that look the same whole and cut open (macarons, boxes) show their picture once.
 - Something put in the bag flies there: its cake is lifted off its picture, goes over in a bow, small
   early and on the screen from the top of its bow on (it sets out from behind the edge when its picture
   is scrolled away), and drops into a small wicker basket (`cart/MiniBasket.tsx`,

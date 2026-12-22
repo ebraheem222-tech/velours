@@ -28,14 +28,16 @@ export function CakeWriting({ text, spot }: { text: string; spot: WritingSpot })
   // Handwriting is wide: a short name fills most of the cake; two lines share its depth.
   const size = spot.height * (rows.length === 1 ? 0.9 : 0.56);
   const measure = () => {
-    const all = drawn.current?.querySelectorAll<SVGTextElement>("text.cake-writing-ink");
-    if (!all?.length) return;
-    // Measured at the size it is drawn at now.
-    const now = Number(all[0]!.getAttribute("font-size")) || size;
+    const g = drawn.current;
+    const all = g?.querySelectorAll<SVGTextElement>("text.cake-writing-ink");
+    if (!g || !all?.length) return;
+    // Always measured at full size, whatever size it is drawn at now: the same words then come out the same,
+    // typed letter by letter or put there at once (the cut piece of the cake carries them too, Turn.tsx).
+    const now = g.getAttribute("font-size");
+    g.setAttribute("font-size", String(size));
     const wide = Math.max(...Array.from(all, (t) => t.getComputedTextLength()));
-    const next = wide > 0 ? Math.min(1, (86 * now) / (wide * size)) : 1;
-    // Letters do not grow in exact proportion: small differences are left alone, or it never settles.
-    setFit((was) => (Math.abs(next - was) > 0.015 ? next : was));
+    if (now !== null) g.setAttribute("font-size", now);
+    setFit(wide > 0 ? Math.min(1, 86 / wide) : 1);
   };
   useLayoutEffect(measure, [text, size]);
   // The handwriting arrives a moment after the first letter is typed.

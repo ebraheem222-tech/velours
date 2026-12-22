@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // npm test runs every project; the API project needs no database server of its own:
@@ -14,6 +15,7 @@ export default defineConfig({
         },
       },
       {
+        resolve: { alias: { "@": fileURLToPath(new URL("./apps/web/src", import.meta.url)) } },
         test: {
           // The storefront's own logic that needs no browser (the graphics engine in src/graphics).
           name: "web",
