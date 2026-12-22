@@ -104,6 +104,11 @@ export function BuyBox({ product, compact }: { product: ProductDetail; compact?:
             ))}
           </div>
         </fieldset>
+      ) : product.variants[0] ? (
+        // One size is nothing to choose, but it says how much there is.
+        <p className="m-0">
+          <span className="label">{m.product.size}</span> <span className="text-md">{text(product.variants[0].name)}</span>
+        </p>
       ) : null}
 
       {product.optionGroups.map((g) => (

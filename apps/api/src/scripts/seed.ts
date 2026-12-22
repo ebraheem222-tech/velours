@@ -172,7 +172,8 @@ async function catalogue() {
         subtitle: p.subtitle,
         description: p.description,
         categoryId: category?.id ?? null,
-        basePriceMinor: p.price,
+        // With sizes it is the cheapest one's: lists sort and filter by it.
+        basePriceMinor: p.variants?.length ? Math.min(...p.variants.map((v) => v.price)) : p.price,
         compareAtMinor: p.compareAt ?? null,
         flavours: p.flavours,
         anatomy: (p.anatomy ?? undefined) as never,

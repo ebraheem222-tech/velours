@@ -6,6 +6,7 @@ import { audit } from "../../lib/audit";
 import { notFound } from "../../lib/errors";
 import { idParams, ok, pageQuery, paginate, route } from "../../lib/http";
 import { getSetting } from "../../lib/settings";
+import { stockLeft } from "../catalog/serialize";
 import { capacityFor } from "../checkout/capacity";
 
 const PAID = ["PAID", "PARTIALLY_REFUNDED", "REFUNDED"] as const;
@@ -34,7 +35,7 @@ export function insightRoutes(svc: Services) {
       const prevSince = new Date(since.getTime() - query.days * 86_400_000);
       const paidWhere = (from: Date, to: Date) => ({ paymentStatus: { in: [...PAID] }, paidAt: { gte: from, lt: to } });
 
-      const [orders, prev, topRaw, open, approvals, lowStock, unconfirmed, messages, inquiries, outboxProblems, upcoming, overrides] = await Promise.all([
+      const [orders, prev, topRaw, open, approvals, counted, unconfirmed, messages, inquiries, outboxProblems, upcoming, overrides] = await Promise.all([
         db.order.findMany({ where: paidWhere(since, now), select: { paidAt: true, totalMinor: true, refundedMinor: true, requiresApproval: true, fulfillment: true } }),
         db.order.aggregate({ where: paidWhere(prevSince, since), _sum: { totalMinor: true, refundedMinor: true }, _count: { _all: true } }),
         db.orderItem.groupBy({
@@ -46,7 +47,7 @@ export function insightRoutes(svc: Services) {
         }),
         db.order.groupBy({ by: ["status"], where: { status: { in: ["PAID", "AWAITING_APPROVAL", "CONFIRMED", "IN_PRODUCTION", "READY", "OUT_FOR_DELIVERY"] } }, _count: { _all: true } }),
         db.order.count({ where: { status: "AWAITING_APPROVAL" } }),
-        db.product.findMany({ where: { stockMode: "STOCKED", status: "ACTIVE", stockQty: { lte: 3 } }, select: { id: true, name: true, stockQty: true }, take: 10 }),
+        db.product.findMany({ where: { stockMode: "STOCKED", status: "ACTIVE" }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, stockQty: true, variants: { where: { isActive: true }, select: { stockQty: true } } } }),
         db.product.count({ where: { status: "ACTIVE", allergensConfirmedAt: null } }),
         db.contactMessage.count({ where: { status: "NEW" } }),
         db.inquiry.count({ where: { status: "NEW" } }),
@@ -108,7 +109,11 @@ export function insightRoutes(svc: Services) {
         }),
         attention: {
           awaitingApproval: approvals,
-          lowStock,
+          // Counted as the store counts them: by size when there are sizes.
+          lowStock: counted
+            .map(({ variants, ...p }) => ({ ...p, stockQty: stockLeft({ ...p, variants }) }))
+            .filter((p) => p.stockQty <= 3)
+            .slice(0, 10),
           unconfirmedAllergens: unconfirmed,
           newMessages: messages,
           newInquiries: inquiries,

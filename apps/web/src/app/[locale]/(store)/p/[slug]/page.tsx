@@ -122,6 +122,29 @@ export default async function ProductPage({ params }: Props) {
           </section>
         ) : null}
 
+        {p.contents?.length ? (
+          <section className="product-contents" aria-labelledby="h-contents">
+            <h2 id="h-contents" className="display t-2">
+              {m.product.includes}
+            </h2>
+            <ul className="mt-6">
+              {p.contents.map((c, i) => (
+                <li key={i}>
+                  <span className="contents-pic">{c.image ? <Picture media={c.image} locale={locale} alt="" sizes="4rem" /> : null}</span>
+                  {c.slug ? (
+                    <Link href={`/${locale}/p/${c.slug}`} className="link">
+                      {t(c.name)}
+                    </Link>
+                  ) : (
+                    <span>{t(c.name)}</span>
+                  )}
+                  {c.quantity > 1 ? <span className="num muted">× {c.quantity}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {description || story ? (
           <section className="product-about" aria-labelledby="h-about">
             <h2 id="h-about" className="display t-2">

@@ -28,7 +28,7 @@ export interface Category {
 export interface ProductCard {
   id: string;
   slug: string;
-  type: "STANDARD" | "CUSTOM_CAKE" | "GIFT_BOX" | "BUNDLE" | "GIFT_CARD";
+  type: "STANDARD" | "APPETIZER" | "CUSTOM_CAKE" | "GIFT_BOX" | "BUNDLE" | "GIFT_CARD";
   name: LocalizedText;
   subtitle: LocalizedText | null;
   category: { id: string; slug: string; name: LocalizedText } | null;
@@ -89,6 +89,8 @@ export interface ProductDetail extends ProductCard {
     options: { id: string; name: LocalizedText; priceMinor: number; color: string | null }[];
   }[];
   ingredients: { id: string; name: LocalizedText }[];
+  /** What a gift box or package holds; no slug when the thing has no page of its own now. */
+  contents?: { slug: string | null; name: LocalizedText; quantity: number; image: Media | null }[];
   mayContain: string[] | null;
   allowInscription: boolean;
   inscriptionMaxLength: number;

@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addDays, zonedParts } from "@velours/shared";
 import { usedUnits } from "../src/modules/checkout/capacity";
 import { signSandbox } from "../src/modules/payments/sandbox";
 import { ownerClient, placeTestOrder, simpleProduct, startApi, type Client } from "./helpers";
@@ -45,6 +46,27 @@ describe("order stages", () => {
     const r = await move(o.orderId, "CONFIRMED");
     expect(r.status).toBe(409);
     expect(r.body.error.code).toBe("bad_transition");
+  });
+});
+
+describe("another day", () => {
+  it("plans the baking anew, the day before but never on a day that is over", async () => {
+    const o = await placeTestOrder(api, "move");
+    await o.c.post(`/api/v1/payments/sandbox/${o.paymentId}/complete`, { outcome: "succeeded" });
+    await api.svc.db.orderItem.updateMany({ where: { orderId: o.orderId }, data: { capacityUnits: 4 } });
+    const { day, slotKey } = await api.svc.db.order.findUniqueOrThrow({ where: { id: o.orderId } });
+    const to = async (date: string) => {
+      const r = await owner.post(`/api/v1/admin/orders/${o.orderId}/reschedule`, { date, slot: slotKey, overCapacity: true, notify: false });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      const tasks = await api.svc.db.productionTask.findMany({ where: { orderId: o.orderId } });
+      const of = (stage: string) => [...new Set(tasks.filter((t) => t.stage === stage).map((t) => t.day))];
+      return { bake: of("BAKE"), pack: of("PACK") };
+    };
+    const later = addDays(day, 7);
+    expect(await to(later)).toEqual({ bake: [addDays(later, -1)], pack: [later] });
+    const today = zonedParts(new Date(), "Asia/Jerusalem").day;
+    expect(await to(today)).toEqual({ bake: [today], pack: [today] });
+    expect(await to(later)).toEqual({ bake: [addDays(later, -1)], pack: [later] });
   });
 });
 

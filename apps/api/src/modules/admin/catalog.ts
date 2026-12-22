@@ -13,11 +13,15 @@ import {
   FLAVOUR_KEYS,
   hexColor,
   localizedText,
+  pickText,
   requiredLocalizedText,
+  type LocalizedText,
+  webAddress,
 } from "@velours/shared";
 import type { Services } from "../../lib/context";
 import { audit } from "../../lib/audit";
 import { randomToken } from "../../lib/crypto";
+import { Prisma, type Db, type Tx } from "../../lib/db";
 import { badRequest, conflict, HttpError, notFound } from "../../lib/errors";
 import { describeRoute, idParams, ok, pageQuery, paginate, route } from "../../lib/http";
 import { processImage, sniff, unplayableVideo } from "../../lib/images";
@@ -25,6 +29,11 @@ import { mediaDto } from "../catalog/serialize";
 import { refreshSearchText } from "../catalog/search";
 
 const slug = z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lower-case letters, numbers and dashes").max(100);
+/** Left out or empty: the store writes the address itself, from the name. */
+const ownSlug = z.union([z.literal("").transform(() => undefined), slug]).optional();
+const PRODUCT_TYPES = ["STANDARD", "APPETIZER", "CUSTOM_CAKE", "GIFT_BOX", "BUNDLE", "GIFT_CARD"] as const;
+/** What the admin calls cakes, appetizers and gifts. */
+const KINDS = { cake: ["STANDARD", "CUSTOM_CAKE"], appetizer: ["APPETIZER"], gift: ["GIFT_BOX", "BUNDLE", "GIFT_CARD"] } as const satisfies Record<string, readonly (typeof PRODUCT_TYPES)[number][]>;
 const seo = z.object({ title: localizedText(70).default({}), description: localizedText(170).default({}) }).partial().default({});
 const allergenList = z.array(z.enum(ALLERGENS)).max(14).default([]);
 const money = z.number().int().min(0).max(100_000_00);
@@ -64,8 +73,8 @@ const optionGroupBody = z.object({
 });
 
 export const productBody = z.object({
-  slug,
-  type: z.enum(["STANDARD", "CUSTOM_CAKE", "GIFT_BOX", "BUNDLE", "GIFT_CARD"]).default("STANDARD"),
+  slug: ownSlug,
+  type: z.enum(PRODUCT_TYPES).default("STANDARD"),
   status: z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]).default("DRAFT"),
   name: requiredLocalizedText(120),
   subtitle: localizedText(200).nullable().optional(),
@@ -101,6 +110,16 @@ export const productBody = z.object({
   bundleItems: z.array(z.object({ productId: z.string().max(64), quantity: z.number().int().min(1).max(50) })).max(20).default([]),
 });
 type ProductBody = z.infer<typeof productBody>;
+/**
+ * A new product may bring its own id. When the answer to the first try was lost on the way, the second
+ * try finds the product by it instead of adding the same one twice.
+ */
+const newProductBody = productBody.extend({
+  id: z
+    .string()
+    .regex(/^[a-z0-9-]{20,64}$/)
+    .optional(),
+});
 
 /** Largest video, in MB. Pictures stay at 15 MB and 3D models at 15. */
 export const VIDEO_MB = 250;
@@ -122,6 +141,30 @@ async function headOf(path: string, bytes = 256) {
   }
 }
 
+/** A text or list that can be emptied: null takes it away, leaving it out keeps what is stored. */
+const clearable = (v: unknown) => (v === null ? Prisma.DbNull : v) as never;
+
+/** The address made from a name, with a number when another product or category has it already. */
+async function freeSlug(taken: (start: string) => Promise<{ slug: string }[]>, name: Parameters<typeof webAddress>[0], otherwise: string) {
+  const base = webAddress(name) || otherwise;
+  const used = new Set((await taken(base)).map((x) => x.slug));
+  if (!used.has(base)) return base;
+  let n = 2;
+  while (used.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+const productSlug = (db: Db | Tx, name: Parameters<typeof webAddress>[0], type: string) =>
+  freeSlug((start) => db.product.findMany({ where: { slug: { startsWith: start } }, select: { slug: true } }), name, type === "APPETIZER" ? "appetizer" : type === "STANDARD" ? "cake" : "gift");
+const categorySlug = (db: Db | Tx, name: Parameters<typeof webAddress>[0]) =>
+  freeSlug((start) => db.category.findMany({ where: { slug: { startsWith: start } }, select: { slug: true } }), name, "category");
+/** What the log says about a saved product: what it was, and what it is now. */
+const changes = (before: { status: string; basePriceMinor: number; allergens: string[]; name: unknown }, body: ProductBody, basePriceMinor: number) => ({
+  before: { name: before.name, status: before.status, basePriceMinor: before.basePriceMinor, allergens: before.allergens },
+  after: { name: body.name, status: body.status, basePriceMinor, allergens: body.allergens },
+});
+/** Named here, not by the database's own refusal, so that the form can point at the field. */
+const slugTaken = () => conflict("slug_taken", "Another page already has this web address", [{ path: "slug", message: "Already in use", code: "taken" }]);
+
 export function catalogAdminRoutes(svc: Services) {
   const r = Router();
   const db = svc.db;
@@ -133,48 +176,65 @@ export function catalogAdminRoutes(svc: Services) {
     media: { orderBy: { sortOrder: "asc" as const }, include: { media: true } },
     ingredients: { orderBy: { sortOrder: "asc" as const }, include: { ingredient: true } },
     collections: true,
-    bundleItems: true,
+    bundleItems: {
+      include: {
+        product: { select: { name: true, type: true, status: true, basePriceMinor: true, allergens: true, mayContain: true, allergensConfirmedAt: true, media: { orderBy: { sortOrder: "asc" as const }, take: 1, include: { media: true } } } },
+      },
+    },
     category: { select: { id: true, name: true, slug: true } },
   };
 
-  async function saveProduct(staffId: string, body: ProductBody, existingId?: string) {
+  async function saveProduct(staffId: string, body: ProductBody, existingId?: string, newId?: string) {
     if (body.variants.length > 0 && !body.variants.some((v) => v.isDefault)) body.variants[0]!.isDefault = true;
-    if (body.type === "BUNDLE" && body.bundleItems.some((b) => b.productId === existingId)) throw badRequest("bundle_self", "A bundle cannot contain itself");
+    if (existingId && body.bundleItems.some((b) => b.productId === existingId)) throw badRequest("bundle_self", "A bundle cannot contain itself");
     const groupKeys = new Set<string>();
     for (const g of body.optionGroups) {
       if (groupKeys.has(g.key)) throw badRequest("duplicate_group", `Two option groups use the key "${g.key}"`);
       groupKeys.add(g.key);
     }
-    const before = existingId ? await db.product.findUnique({ where: { id: existingId } }) : null;
+    const before = existingId ? await db.product.findUnique({ where: { id: existingId }, include: { bundleItems: { select: { productId: true } } } }) : null;
     if (existingId && !before) throw notFound();
+    if (body.slug && body.slug !== before?.slug && (await db.product.findUnique({ where: { slug: body.slug }, select: { id: true } }))) throw slugTaken();
+    // Lists and the price filter read this one: with sizes it is the cheapest size on sale.
+    const sizes = body.variants.filter((v) => v.isActive).map((v) => v.priceMinor);
+    // Nothing goes on sale for nothing, whichever form or program sent it.
+    if (body.status === "ACTIVE" && body.type !== "CUSTOM_CAKE" && body.type !== "GIFT_CARD" && (sizes.length ? sizes : [body.basePriceMinor]).some((n) => n === 0)) {
+      throw badRequest("needs_price", "Write its price first");
+    }
+    // Something new in a gift brings allergens the gift does not name, or a list nobody has checked: the gift's is checked again.
+    const inside = body.type === "GIFT_BOX" || body.type === "BUNDLE" ? body.bundleItems.map((b) => b.productId).filter((x) => !before?.bundleItems.some((b) => b.productId === x)) : [];
+    const brought = inside.length ? await db.product.findMany({ where: { id: { in: inside } }, select: { allergens: true, mayContain: true, allergensConfirmedAt: true } }) : [];
+    const named = (a: string) => (body.allergens as string[]).includes(a);
+    const unnamed = brought.some((x) => !x.allergensConfirmedAt || x.allergens.some((a) => !named(a)) || x.mayContain.some((a) => !named(a) && !(body.mayContain as string[]).includes(a)));
     const allergensChanged =
       !before || before.allergens.join() !== [...body.allergens].sort().join() || before.mayContain.join() !== [...body.mayContain].sort().join();
 
     const scalar = {
-      slug: body.slug,
+      slug: body.slug ?? before?.slug ?? (await productSlug(db, body.name, body.type)),
       type: body.type,
       status: body.status,
       name: body.name,
-      subtitle: body.subtitle ?? undefined,
-      description: body.description ?? undefined,
-      story: body.story ?? undefined,
+      subtitle: clearable(body.subtitle),
+      description: clearable(body.description),
+      story: clearable(body.story),
       categoryId: body.categoryId ?? null,
-      basePriceMinor: body.basePriceMinor,
+      basePriceMinor: sizes.length ? Math.min(...sizes) : body.basePriceMinor,
       compareAtMinor: body.compareAtMinor ?? null,
       flavours: body.flavours,
-      anatomy: (body.anatomy ?? undefined) as never,
-      servingsText: body.servingsText ?? undefined,
+      anatomy: clearable(body.anatomy),
+      servingsText: clearable(body.servingsText),
       leadTimeHours: body.leadTimeHours,
       capacityUnits: body.capacityUnits,
       stockMode: body.stockMode,
-      stockQty: body.stockMode === "STOCKED" ? (body.stockQty ?? 0) : null,
+      // Not counted yet stays unknown, so that the form asks before it is published. With sizes on sale each has its own.
+      stockQty: body.stockMode === "STOCKED" && !sizes.length ? (body.stockQty ?? null) : null,
       allowInscription: body.allowInscription,
       inscriptionMaxLength: body.inscriptionMaxLength,
       allergens: [...body.allergens].sort(),
       mayContain: [...body.mayContain].sort(),
       ...(body.confirmAllergens
         ? { allergensConfirmedAt: new Date(), allergensConfirmedBy: staffId }
-        : allergensChanged
+        : allergensChanged || unnamed
           ? { allergensConfirmedAt: null, allergensConfirmedBy: null }
           : {}),
       isFeatured: body.isFeatured,
@@ -186,7 +246,14 @@ export function catalogAdminRoutes(svc: Services) {
     };
 
     const id = await db.$transaction(async (tx) => {
-      const p = existingId ? await tx.product.update({ where: { id: existingId }, data: scalar }) : await tx.product.create({ data: scalar });
+      const p = existingId ? await tx.product.update({ where: { id: existingId }, data: scalar }) : await tx.product.create({ data: { ...scalar, id: newId } });
+      // A gift holding this product was checked with its old allergens: unless it names them all, it is checked again.
+      if (existingId && allergensChanged) {
+        await tx.product.updateMany({
+          where: { bundleItems: { some: { productId: p.id } }, NOT: { allergens: { hasEvery: scalar.allergens }, mayContain: { hasEvery: scalar.mayContain } } },
+          data: { allergensConfirmedAt: null, allergensConfirmedBy: null },
+        });
+      }
 
       // Variants: keep ids so bags holding a size stay valid.
       const keepVariants = body.variants.filter((v) => v.id).map((v) => v.id!);
@@ -199,7 +266,7 @@ export function catalogAdminRoutes(svc: Services) {
           diameterCm: v.diameterCm ?? null,
           priceMinor: v.priceMinor,
           compareAtMinor: v.compareAtMinor ?? null,
-          stockQty: body.stockMode === "STOCKED" ? (v.stockQty ?? 0) : null,
+          stockQty: body.stockMode === "STOCKED" ? (v.stockQty ?? null) : null,
           capacityUnits: v.capacityUnits ?? null,
           isDefault: v.isDefault,
           isActive: v.isActive,
@@ -254,7 +321,7 @@ export function catalogAdminRoutes(svc: Services) {
       await refreshSearchText(tx, p.id);
       return p.id;
     });
-    return { id, before };
+    return { id, slug: scalar.slug, basePriceMinor: scalar.basePriceMinor, before };
   }
 
   route(
@@ -271,7 +338,9 @@ export function catalogAdminRoutes(svc: Services) {
         q: z.string().trim().max(80).optional(),
         status: z.enum(["DRAFT", "ACTIVE", "ARCHIVED"]).optional(),
         categoryId: z.string().max(64).optional(),
-        type: z.enum(["STANDARD", "CUSTOM_CAKE", "GIFT_BOX", "BUNDLE", "GIFT_CARD"]).optional(),
+        type: z.enum(PRODUCT_TYPES).optional(),
+        /** Cakes and sweets, appetizers, or gifts: each stands for one or more types. */
+        kind: z.enum(["cake", "appetizer", "gift"]).optional(),
         allergens: z.enum(["unconfirmed"]).optional(),
       }),
     },
@@ -280,7 +349,7 @@ export function catalogAdminRoutes(svc: Services) {
         ...(query.q ? { searchText: { contains: query.q.toLowerCase() } } : {}),
         ...(query.status ? { status: query.status } : {}),
         ...(query.categoryId ? { categoryId: query.categoryId } : {}),
-        ...(query.type ? { type: query.type } : {}),
+        ...(query.type ? { type: query.type } : query.kind ? { type: { in: [...KINDS[query.kind]] } } : {}),
         ...(query.allergens ? { allergensConfirmedAt: null } : {}),
       };
       const [rows, total] = await Promise.all([
@@ -292,7 +361,7 @@ export function catalogAdminRoutes(svc: Services) {
           include: {
             category: { select: { name: true } },
             media: { orderBy: { sortOrder: "asc" }, take: 1, include: { media: true } },
-            _count: { select: { variants: true } },
+            variants: { where: { isActive: true }, select: { stockQty: true } },
           },
         }),
         db.product.count({ where }),
@@ -307,8 +376,10 @@ export function catalogAdminRoutes(svc: Services) {
           category: p.category?.name ?? null,
           basePriceMinor: p.basePriceMinor,
           stockMode: p.stockMode,
-          stockQty: p.stockQty,
-          variants: p._count.variants,
+          stockQty: p.variants.length ? p.variants.reduce((n, v) => n + (v.stockQty ?? 0), 0) : p.stockQty,
+          variants: p.variants.length,
+          allergens: p.allergens,
+          mayContain: p.mayContain,
           allergensConfirmed: Boolean(p.allergensConfirmedAt),
           isFeatured: p.isFeatured,
           isDemo: p.isDemo,
@@ -326,27 +397,68 @@ export function catalogAdminRoutes(svc: Services) {
   route(r, svc, { method: "get", path: "/api/v1/admin/products/:id", summary: "One product with everything", tags: T, access: "staff", permission: "products.view", params: idParams }, async ({ params }) => {
     const p = await db.product.findUnique({ where: { id: params.id }, include: fullInclude });
     if (!p) throw notFound();
-    return { ...p, media: p.media.map((m) => ({ mediaId: m.mediaId, role: m.role, media: mediaDto(svc.storage, m.media) })) };
+    return {
+      ...p,
+      media: p.media.map((m) => ({ mediaId: m.mediaId, role: m.role, media: mediaDto(svc.storage, m.media) })),
+      bundleItems: p.bundleItems.map(({ product: { media, allergensConfirmedAt, ...product }, ...b }) => ({
+        productId: b.productId,
+        quantity: b.quantity,
+        product: { id: b.productId, ...product, allergensConfirmed: Boolean(allergensConfirmedAt), image: mediaDto(svc.storage, media[0]?.media) },
+      })),
+    };
   });
 
-  route(r, svc, { method: "post", path: "/api/v1/admin/products", summary: "Create a product", tags: T, access: "staff", permission: "products.edit", body: productBody, status: 201 }, async ({ req, body }) => {
-    const { id } = await saveProduct(req.ctx.staff!.id, body);
-    await audit(svc, req, { action: "product.create", entity: "Product", entityId: id, summary: body.slug });
-    return { id };
+  route(r, svc, { method: "post", path: "/api/v1/admin/products", summary: "Create a product", tags: T, access: "staff", permission: "products.edit", body: newProductBody, status: 201 }, async ({ req, body: { id: wanted, ...body } }) => {
+    const again = wanted ? await db.product.findUnique({ where: { id: wanted }, select: { id: true } }) : null;
+    const { id, slug, before, basePriceMinor } = await saveProduct(req.ctx.staff!.id, body, again?.id, wanted);
+    await audit(svc, req, {
+      action: again ? "product.update" : "product.create",
+      entity: "Product",
+      entityId: id,
+      summary: slug,
+      ...(before ? changes(before, body, basePriceMinor) : {}),
+    });
+    return { id, slug };
   });
 
   route(r, svc, { method: "put", path: "/api/v1/admin/products/:id", summary: "Save a product", tags: T, access: "staff", permission: "products.edit", params: idParams, body: productBody }, async ({ req, params, body }) => {
-    const { before } = await saveProduct(req.ctx.staff!.id, body, params.id);
+    const { before, slug, basePriceMinor } = await saveProduct(req.ctx.staff!.id, body, params.id);
     await audit(svc, req, {
       action: "product.update",
       entity: "Product",
       entityId: params.id,
-      summary: body.slug,
-      before: before ? { status: before.status, basePriceMinor: before.basePriceMinor, allergens: before.allergens } : undefined,
-      after: { status: body.status, basePriceMinor: body.basePriceMinor, allergens: body.allergens },
+      summary: slug,
+      ...(before ? changes(before, body, basePriceMinor) : {}),
     });
-    return { id: params.id };
+    return { id: params.id, slug };
   });
+
+  route(
+    r,
+    svc,
+    {
+      method: "patch",
+      path: "/api/v1/admin/products/:id",
+      summary: "Show a product in the store, or hide it",
+      tags: T,
+      access: "staff",
+      permission: "products.edit",
+      params: idParams,
+      body: z.object({ status: z.enum(["DRAFT", "ACTIVE"]) }),
+    },
+    async ({ req, params, body }) => {
+      const before = await db.product.findUnique({ where: { id: params.id }, select: { status: true, slug: true, type: true, basePriceMinor: true, stockMode: true, stockQty: true, variants: { where: { isActive: true }, select: { priceMinor: true, stockQty: true } } } });
+      if (!before) throw notFound();
+      // One tap must not give things away: a draft whose price was never written stays hidden.
+      const prices = before.variants.length ? before.variants.map((v) => v.priceMinor) : [before.basePriceMinor];
+      if (body.status === "ACTIVE" && before.type !== "CUSTOM_CAKE" && before.type !== "GIFT_CARD" && prices.some((n) => n === 0)) throw badRequest("needs_price", "Write its price first");
+      // Not counted yet would show as sold out.
+      if (body.status === "ACTIVE" && before.stockMode === "STOCKED" && (before.variants.length ? before.variants : [before]).some((x) => x.stockQty === null)) throw badRequest("needs_stock", "Write how many there are first");
+      await db.product.update({ where: { id: params.id }, data: { status: body.status } });
+      await audit(svc, req, { action: "product.update", entity: "Product", entityId: params.id, summary: before.slug, before: { status: before.status }, after: { status: body.status } });
+      return { id: params.id, status: body.status };
+    },
+  );
 
   route(
     r,
@@ -386,6 +498,9 @@ export function catalogAdminRoutes(svc: Services) {
     const p = await db.product.findUnique({ where: { id: params.id } });
     if (!p) throw notFound();
     if (p.status === "ACTIVE") throw badRequest("active", "Archive the product first");
+    // It would vanish from the gifts that hold it, at the same price, without a word.
+    const gifts = await db.bundleItem.findMany({ where: { productId: p.id }, take: 5, select: { bundle: { select: { name: true } } } });
+    if (gifts.length) throw badRequest("in_gift", "A gift holds this product: take it out of the gift first", gifts.map((g) => ({ path: "bundleItems", message: pickText(g.bundle.name as LocalizedText, "en"), name: g.bundle.name })));
     await db.product.delete({ where: { id: p.id } });
     await db.cartItem.deleteMany({ where: { productId: p.id } });
     await audit(svc, req, { action: "product.delete", entity: "Product", entityId: p.id, summary: p.slug });
@@ -394,7 +509,7 @@ export function catalogAdminRoutes(svc: Services) {
 
   // ── Categories ──
   const categoryBody = z.object({
-    slug,
+    slug: ownSlug,
     name: requiredLocalizedText(80),
     description: localizedText(600).nullable().optional(),
     imageId: z.string().max(64).nullable().optional(),
@@ -405,17 +520,23 @@ export function catalogAdminRoutes(svc: Services) {
   });
 
   route(r, svc, { method: "get", path: "/api/v1/admin/categories", summary: "Categories", tags: T, access: "staff", permission: "products.view" }, async () => {
-    const rows = await db.category.findMany({ orderBy: { sortOrder: "asc" }, include: { image: true, _count: { select: { products: true } } } });
-    return rows.map((c) => ({ ...c, image: mediaDto(svc.storage, c.image), products: c._count.products, _count: undefined }));
+    const [rows, types] = await Promise.all([
+      db.category.findMany({ orderBy: { sortOrder: "asc" }, include: { image: true, _count: { select: { products: true } } } }),
+      db.product.groupBy({ by: ["categoryId", "type"], _count: true }),
+    ]);
+    // What each one holds, so that adding an appetizer offers the categories appetizers are in.
+    const kindsOf = (id: string) => (Object.keys(KINDS) as (keyof typeof KINDS)[]).filter((k) => types.some((t) => t.categoryId === id && (KINDS[k] as readonly string[]).includes(t.type)));
+    return rows.map((c) => ({ ...c, image: mediaDto(svc.storage, c.image), products: c._count.products, kinds: kindsOf(c.id), _count: undefined }));
   });
   route(r, svc, { method: "post", path: "/api/v1/admin/categories", summary: "Add a category", tags: T, access: "staff", permission: "products.edit", body: categoryBody, status: 201 }, async ({ req, body }) => {
-    const c = await db.category.create({ data: { ...body, description: body.description ?? undefined, seo: body.seo as never } });
+    if (body.slug && (await db.category.findUnique({ where: { slug: body.slug }, select: { id: true } }))) throw slugTaken();
+    const c = await db.category.create({ data: { ...body, slug: body.slug ?? (await categorySlug(db, body.name)), description: body.description ?? undefined, seo: body.seo as never } });
     await audit(svc, req, { action: "category.create", entity: "Category", entityId: c.id, summary: c.slug });
     return c;
   });
   route(r, svc, { method: "put", path: "/api/v1/admin/categories/:id", summary: "Edit a category", tags: T, access: "staff", permission: "products.edit", params: idParams, body: categoryBody }, async ({ req, params, body }) => {
     if (body.parentId === params.id) throw badRequest("parent_self", "A category cannot be its own parent");
-    const c = await db.category.update({ where: { id: params.id }, data: { ...body, description: body.description ?? undefined, seo: body.seo as never } });
+    const c = await db.category.update({ where: { id: params.id }, data: { ...body, description: clearable(body.description), seo: body.seo as never } });
     const products = await db.product.findMany({ where: { categoryId: c.id }, select: { id: true } });
     for (const p of products) await refreshSearchText(db, p.id);
     await audit(svc, req, { action: "category.update", entity: "Category", entityId: c.id, summary: c.slug });
@@ -496,7 +617,7 @@ export function catalogAdminRoutes(svc: Services) {
     const i = await db.ingredient.update({ where: { id: params.id }, data: body });
     if (before.allergens.slice().sort().join() !== body.allergens.slice().sort().join()) {
       // Products using it must have their allergen list checked again.
-      await db.product.updateMany({ where: { ingredients: { some: { ingredientId: i.id } } }, data: { allergensConfirmedAt: null, allergensConfirmedBy: null } });
+      await db.product.updateMany({ where: { OR: [{ ingredients: { some: { ingredientId: i.id } } }, { bundleItems: { some: { product: { ingredients: { some: { ingredientId: i.id } } } } } }] }, data: { allergensConfirmedAt: null, allergensConfirmedBy: null } });
     }
     await audit(svc, req, { action: "ingredient.update", entity: "Ingredient", entityId: i.id, before, after: i });
     return i;
@@ -513,7 +634,7 @@ export function catalogAdminRoutes(svc: Services) {
       db.product.findMany({
         where: { stockMode: "STOCKED", status: { not: "ARCHIVED" } },
         orderBy: { stockQty: "asc" },
-        select: { id: true, name: true, slug: true, stockQty: true, status: true, variants: { select: { id: true, name: true, stockQty: true } } },
+        select: { id: true, name: true, slug: true, stockQty: true, status: true, variants: { where: { isActive: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, stockQty: true } } },
       }),
       db.inventoryMovement.findMany({ orderBy: { createdAt: "desc" }, take: 60, include: { product: { select: { name: true } } } }),
     ]);

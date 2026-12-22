@@ -25,6 +25,16 @@ export default defineConfig({
         },
       },
       {
+        resolve: { alias: { "@": fileURLToPath(new URL("./apps/admin/src", import.meta.url)) } },
+        test: {
+          // What the admin's product forms know, without a browser.
+          name: "admin",
+          root: "apps/admin",
+          include: ["src/**/*.test.ts"],
+          environment: "node",
+        },
+      },
+      {
         test: {
           name: "api",
           root: "apps/api",

@@ -88,6 +88,41 @@ recorded in the order's history. A refund cannot be undone.
 
 ## Products
 
+### Adding one
+
+Open **Products** (or the overview) and choose what it is: a **cake or pastry**, an **appetizer** or
+a **gift**. The page then asks only what that kind needs. A photo, a name and a price are enough to
+publish; everything else can be added later.
+
+- **Photos:** take one with the phone, choose several, drop them on the page or paste them. They
+  travel while you fill in the rest, and large phone photos are made smaller first. The first is the
+  one in the shop; for a cake, the second can show it from the inside.
+- **Name:** write it in the language you use the admin in. Until the other two are added, customers
+  who read them see this one. The page's address in the store is made from the name by itself.
+- **Price:** one price, or tap the sizes you sell (centimetres for a cake, pieces in a box or on a
+  tray, weight). Write the first price and **Work out the other prices** suggests the rest: check
+  them, they are only a suggestion.
+- **Cakes:** tap the sponge, the fillings, the outside and what is on top. The store draws the
+  layers and lets customers turn the cake in 3D. What you choose also ticks its usual allergens.
+- **Appetizers:** say how they are served (hot, cold, to bake at home…). The first one you save also
+  makes the *Appetizers* category, which gets its own place in the store's menu once one is on sale.
+- **Gifts:** pick what is inside from your own products and how many of each. Customers see the list
+  on the gift's page. Changing a product later does not change the gift's price, but if its
+  allergens change the gift's must be checked again. A product inside a gift cannot be deleted
+  until it is taken out.
+- **Choices:** ready questions (filling, sauce, wrapping…) customers answer when they buy, with or
+  without an extra price.
+- **Save as draft** keeps it out of the store; **Publish in the store** shows it. A new product you
+  leave half-way is kept on that computer or phone until you come back to it.
+
+**Every detail**, at the top of the page, opens the long form with what the easy one leaves out:
+search engines, kitchen capacity, ingredients, stock numbers and the exact layers of a cake. Both
+work on the same product, so you can go back and forth.
+
+In the list, the switch beside each product shows it in the store or hides it.
+
+### Good to know
+
 - **Prices and sizes:** each product has one or more sizes, each with its own price.
 - **Kitchen and stock:** a product is either *made to order* (limited by the day's kitchen
   capacity; each product says how many units of capacity it uses) or *kept in stock* (a count you
@@ -97,7 +132,7 @@ recorded in the order's history. A refund cannot be undone.
   location a photo was taken. Each size is compressed as far as it can be while still looking the
   same as your photo: a simple picture becomes much smaller, a detailed one keeps its detail. This
   takes a few seconds after the upload.
-- A product that is switched off disappears from the store but keeps its order history.
+- A product that is hidden disappears from the store but keeps its order history.
 
 ### Allergens
 

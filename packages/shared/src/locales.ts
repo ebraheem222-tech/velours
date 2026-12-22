@@ -48,6 +48,25 @@ export function pickText(text: LocalizedText | null | undefined, locale: Locale)
   return "";
 }
 
+/**
+ * How many hours or days, as each language counts them: Arabic has a word for one, a word for two, the
+ * plural for 3 to 10 and the singular again from 11 ("3 ساعات", "24 ساعة"). `own` is the store's wording
+ * with "{n}" in it: one the bakery wrote itself is used as it is.
+ */
+export function countText(n: number, unit: "hours" | "days", locale: Locale, own?: string): string {
+  const [one, two, few, many] = {
+    ar: { hours: ["ساعة واحدة", "ساعتين", "ساعات", "ساعة"], days: ["يوم واحد", "يومين", "أيام", "يومًا"] },
+    he: { hours: ["שעה", "שעתיים", "שעות", "שעות"], days: ["יום", "יומיים", "ימים", "ימים"] },
+    en: { hours: ["1 hour", "2 hours", "hours", "hours"], days: ["1 day", "2 days", "days", "days"] },
+  }[locale][unit] as [string, string, string, string];
+  const digits = new Intl.NumberFormat(intlLocale(locale)).format(n);
+  if (own && own !== `{n} ${few}` && own !== `{n} ${many}`) return own.replace("{n}", digits);
+  if (n === 1) return one;
+  if (n === 2) return two;
+  const tail = n % 100;
+  return `${digits} ${tail >= 3 && tail <= 10 ? few : many}`;
+}
+
 /** True when the text exists in the requested locale itself (not through a fallback). */
 export function hasOwnText(text: LocalizedText | null | undefined, locale: Locale): boolean {
   return Boolean(text && text[locale]);

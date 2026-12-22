@@ -32,7 +32,7 @@ export default async function GiftsPage({ params, searchParams }: Props) {
           <PageBlocks blocks={doc.blocks} locale={locale} />
         </div>
       ) : null}
-      <Listing locale={locale} m={m} theme={{ ...theme, cards: { ...theme.cards, grid: theme.cards.gifts } }} state={readListing(sp)} path="/gifts" base={{ category: "gift-boxes" }} />
+      <Listing locale={locale} m={m} theme={{ ...theme, cards: { ...theme.cards, grid: theme.cards.gifts } }} state={readListing(sp)} path="/gifts" base={{ category: "gift-boxes", gifts: "1" }} />
     </>
   );
 }

@@ -8,6 +8,7 @@ import { scenesT } from "@/i18n/scenes";
 import { common } from "@/i18n/common";
 import { api } from "@/lib/api";
 import { useT, useText } from "@/lib/locale";
+import { shrinkPhoto } from "@/lib/shrink";
 import { Drawer, Pager, Spinner, toast, useErrorText } from "./ui";
 
 export interface Media {
@@ -42,6 +43,13 @@ export function Thumb({ media, size = 72, className }: { media: Media | null | u
   );
 }
 
+/** Sends one file to the library; a photo is made smaller first. */
+export async function sendMedia(file: File): Promise<Media> {
+  const form = new FormData();
+  form.set("file", await shrinkPhoto(file));
+  return api<Media>("/admin/media", { method: "POST", form });
+}
+
 /** Upload one or more files; returns the stored files in order. */
 export function useUpload() {
   const qc = useQueryClient();
@@ -49,11 +57,7 @@ export function useUpload() {
   return useMutation({
     mutationFn: async (files: File[]) => {
       const out: Media[] = [];
-      for (const f of files) {
-        const form = new FormData();
-        form.set("file", f);
-        out.push(await api<Media>("/admin/media", { method: "POST", form }));
-      }
+      for (const f of files) out.push(await sendMedia(f));
       return out;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["media"] }),

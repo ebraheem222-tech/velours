@@ -113,7 +113,19 @@
             "schema": {
               "type": "string",
               "enum": [
+                "1"
+              ]
+            },
+            "required": false,
+            "name": "gifts",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
                 "STANDARD",
+                "APPETIZER",
                 "CUSTOM_CAKE",
                 "GIFT_BOX",
                 "BUNDLE",
@@ -6431,6 +6443,7 @@
               "type": "string",
               "enum": [
                 "STANDARD",
+                "APPETIZER",
                 "CUSTOM_CAKE",
                 "GIFT_BOX",
                 "BUNDLE",
@@ -6439,6 +6452,19 @@
             },
             "required": false,
             "name": "type",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cake",
+                "appetizer",
+                "gift"
+              ]
+            },
+            "required": false,
+            "name": "kind",
             "in": "query"
           },
           {
@@ -6486,14 +6512,25 @@
                 "type": "object",
                 "properties": {
                   "slug": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 100,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      }
+                    ]
                   },
                   "type": {
                     "type": "string",
                     "enum": [
                       "STANDARD",
+                      "APPETIZER",
                       "CUSTOM_CAKE",
                       "GIFT_BOX",
                       "BUNDLE",
@@ -7287,10 +7324,13 @@
                     },
                     "maxItems": 20,
                     "default": []
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]{20,64}$"
                   }
                 },
                 "required": [
-                  "slug",
                   "name",
                   "basePriceMinor"
                 ]
@@ -7383,14 +7423,25 @@
                 "type": "object",
                 "properties": {
                   "slug": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 100,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      }
+                    ]
                   },
                   "type": {
                     "type": "string",
                     "enum": [
                       "STANDARD",
+                      "APPETIZER",
                       "CUSTOM_CAKE",
                       "GIFT_BOX",
                       "BUNDLE",
@@ -8187,9 +8238,67 @@
                   }
                 },
                 "required": [
-                  "slug",
                   "name",
                   "basePriceMinor"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid input"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Not allowed"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Show a product in the store, or hide it",
+        "description": "Staff permission: products.edit.",
+        "tags": [
+          "Admin: catalogue"
+        ],
+        "security": [
+          {
+            "staffSession": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "DRAFT",
+                      "ACTIVE"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
                 ]
               }
             }
@@ -8374,9 +8483,19 @@
                 "type": "object",
                 "properties": {
                   "slug": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 100,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      }
+                    ]
                   },
                   "name": {
                     "type": "object",
@@ -8485,7 +8604,6 @@
                   }
                 },
                 "required": [
-                  "slug",
                   "name"
                 ]
               }
@@ -8539,9 +8657,19 @@
                 "type": "object",
                 "properties": {
                   "slug": {
-                    "type": "string",
-                    "maxLength": 100,
-                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 100,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      }
+                    ]
                   },
                   "name": {
                     "type": "object",
@@ -8650,7 +8778,6 @@
                   }
                 },
                 "required": [
-                  "slug",
                   "name"
                 ]
               }

@@ -9,7 +9,7 @@ import { getSetting } from "../../lib/settings";
 import { zonedParts } from "@velours/shared";
 import { capacityFor, ordersInSlot, usedUnits } from "../checkout/capacity";
 import { queueMessage } from "../notifications/outbox";
-import { changeStatus, decideDesign, refundPayment } from "../orders/service";
+import { bakeDay, changeStatus, decideDesign, refundPayment } from "../orders/service";
 import { mediaDto } from "../catalog/serialize";
 
 const ACTIVE: OrderStatus[] = ["PAID", "AWAITING_APPROVAL", "CONFIRMED", "IN_PRODUCTION", "READY", "OUT_FOR_DELIVERY"];
@@ -212,13 +212,14 @@ export function orderAdminRoutes(svc: Services) {
       body: z.object({ date: dayKeySchema, slot: z.string().max(40), overCapacity: z.boolean().default(false), notify: z.boolean().default(true) }),
     },
     async ({ req, params, body }) => {
-      const o = await db.order.findUnique({ where: { id: params.id } });
+      const o = await db.order.findUnique({ where: { id: params.id }, include: { items: { select: { id: true, productType: true, capacityUnits: true } } } });
       if (!o) throw notFound();
       if (["DELIVERED", "PICKED_UP", "CANCELLED", "EXPIRED", "PAYMENT_FAILED"].includes(o.status)) throw conflict("closed", "This order is closed");
       const slot = await db.timeSlot.findUnique({ where: { key: body.slot } });
       if (!slot || !slot.isActive) throw badRequest("slot_invalid", "Choose another time");
-      const hours = await getSetting(db, "hours");
+      const [hours, store] = await Promise.all([getSetting(db, "hours"), getSetting(db, "store")]);
       const now = svc.now();
+      const today = zonedParts(now, store.timezone).day;
       await db.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`capacity:${body.date}`}))`;
         if (!body.overCapacity) {
@@ -233,7 +234,11 @@ export function orderAdminRoutes(svc: Services) {
         const shift = Math.round((Date.parse(body.date) - Date.parse(o.day)) / 86_400_000);
         await tx.order.update({ where: { id: o.id }, data: { day: body.date, slotKey: slot.key, slotLabel: slot.label as never } });
         const tasks = await tx.productionTask.findMany({ where: { orderId: o.id } });
-        for (const t of tasks) await tx.productionTask.update({ where: { id: t.id }, data: { day: addDays(t.day, shift) } });
+        for (const t of tasks) {
+          // Baking still to be done is planned anew: it may be the day before, but not a day that is over.
+          const item = t.stage === "BAKE" && t.status !== "DONE" ? o.items.find((i) => i.id === t.orderItemId) : undefined;
+          await tx.productionTask.update({ where: { id: t.id }, data: { day: item ? bakeDay(item, body.date, today) : addDays(t.day, shift) } });
+        }
         await tx.orderEvent.create({
           data: { orderId: o.id, type: "rescheduled", message: `${o.day} → ${body.date}`, actorId: req.ctx.staff!.id, visibleToCustomer: body.notify },
         });

@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./products.css";
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { isLocale, type Locale } from "@velours/shared";

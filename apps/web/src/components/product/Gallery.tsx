@@ -16,6 +16,7 @@ import { CakeIllustration } from "../CakeIllustration";
 import { IconRotate } from "../Icons";
 import { Pour } from "../motion/Scenery";
 import { Picture } from "../Picture";
+import { ProductArt } from "../store/ProductCard";
 import { Sheet } from "../store/Sheet";
 import { CakeWriting } from "./CakeWriting";
 import { Turn } from "./Turn";
@@ -56,7 +57,7 @@ export function Gallery({ product, look, otherLook, colours }: { product: Produc
     const out: View[] = [];
     if (product.image) out.push({ key: product.image.id, kind: "image", media: product.image, label: m.product.viewPhoto });
     const known = (media: Media) => out.some((v) => v.key === media.id || sameFile(media, v.media));
-    if (product.hoverImage && !known(product.hoverImage)) out.push({ key: product.hoverImage.id, kind: "image", media: product.hoverImage, label: m.product.viewSection });
+    if (product.hoverImage && !known(product.hoverImage)) out.push({ key: product.hoverImage.id, kind: "image", media: product.hoverImage, label: product.anatomy ? m.product.viewSection : text(product.hoverImage.alt) || name });
     for (const g of product.gallery) {
       if (known(g)) continue;
       out.push({ key: g.id, kind: g.kind === "VIDEO" ? "video" : "image", media: g, label: g.kind === "VIDEO" ? m.product.video : text(g.alt) || name });
@@ -150,6 +151,7 @@ export function Gallery({ product, look, otherLook, colours }: { product: Produc
       <div ref={stage} className="gallery-stage" data-kind={shown?.kind} data-fly={product.id} style={colours}>
         <Pour wide />
         {!view && product.anatomy ? <CakeIllustration anatomy={product.anatomy} title={name} className="h-full w-full" /> : null}
+        {!view && !product.anatomy ? <ProductArt product={product} locale={locale} /> : null}
         {/* One button for all pictures, so that whoever is on it stays on it when they change places. */}
         {pictures.length ? (
           <button
@@ -226,7 +228,7 @@ export function Gallery({ product, look, otherLook, colours }: { product: Produc
           {fmt(m.cart.inscription, { text: writing })}
         </p>
       ) : null}
-      <p className="small muted mt-3">{m.product.previewNote}</p>
+      {product.anatomy ? <p className="small muted mt-3">{m.product.previewNote}</p> : null}
       <ZoomSheet media={zoom} onClose={() => setZoom(null)} label={name} />
     </div>
   );

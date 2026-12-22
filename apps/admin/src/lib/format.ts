@@ -31,9 +31,18 @@ export function todayKey(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
-/** Whole or decimal shekels typed by staff → agorot. */
+/**
+ * Whole or decimal shekels typed by staff → agorot. Arabic digits count too, and a comma is a decimal
+ * point only when it cannot stand between thousands: "12,5" is twelve and a half, "1,200" is not 1.2.
+ */
 export function toMinor(v: string): number | null {
-  const t = v.replace(/[^\d.,-]/g, "").replace(",", ".");
+  const t = v
+    .replace(/[٠-٩۰-۹]/g, (d) => String((d.codePointAt(0)! & 0xf) % 10))
+    .replace(/٫/g, ".")
+    .replace(/،/g, ",")
+    .replace(/[^\d.,-]/g, "")
+    .replace(/,(?=\d{3}(?:[.,]|$))/g, "")
+    .replace(",", ".");
   if (!t) return null;
   const n = Number(t);
   return Number.isFinite(n) ? Math.round(n * 100) : null;

@@ -15,7 +15,7 @@ import {
   PAGE_SLUGS,
 } from "@velours/shared";
 import type { Services } from "../../lib/context";
-import type { Prisma } from "../../generated/prisma/client";
+import type { Media, Prisma } from "../../generated/prisma/client";
 import { badRequest, forbidden, notFound } from "../../lib/errors";
 import { paginate, route, slugParams } from "../../lib/http";
 import { getSetting } from "../../lib/settings";
@@ -30,7 +30,9 @@ export const listQuery = z.object({
   category: z.string().max(80).optional(),
   collection: z.string().max(80).optional(),
   flavour: z.enum(FLAVOUR_KEYS).optional(),
-  type: z.enum(["STANDARD", "CUSTOM_CAKE", "GIFT_BOX", "BUNDLE", "GIFT_CARD"]).optional(),
+  /** With a category: gifts of every other category as well. */
+  gifts: z.literal("1").optional(),
+  type: z.enum(["STANDARD", "APPETIZER", "CUSTOM_CAKE", "GIFT_BOX", "BUNDLE", "GIFT_CARD"]).optional(),
   without: z
     .string()
     .max(200)
@@ -43,6 +45,9 @@ export const listQuery = z.object({
   page: z.coerce.number().int().min(1).max(500).default(1),
   pageSize: z.coerce.number().int().min(1).max(48).default(24),
 });
+
+/** The appetizers' category is made with the first one saved: until one is on sale there is nothing to open. */
+const openCategory = { isActive: true, NOT: { slug: "appetizers", products: { none: { status: "ACTIVE" } } } } satisfies Prisma.CategoryWhereInput;
 
 /** Staff may preview drafts by adding ?preview=1. Anyone else always gets the published copy. */
 function wantsDraft(req: { query: Record<string, unknown>; ctx: { staff?: { permissions: Set<string> } } }) {
@@ -61,6 +66,19 @@ export function catalogRoutes(svc: Services) {
     return rows.map((p) => productCard(svc.storage, p, discountFor(p, promos)));
   }
 
+  /** A category nobody gave a picture shows its first product instead of an empty circle. */
+  async function borrowedPictures(cats: { id: string; image: unknown }[]) {
+    const bare = cats.filter((c) => !c.image).map((c) => c.id);
+    if (!bare.length) return new Map<string | null, Media>();
+    const rows = await db.product.findMany({
+      where: { status: "ACTIVE", categoryId: { in: bare }, media: { some: { role: "HERO" } } },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+      distinct: ["categoryId"],
+      select: { categoryId: true, media: { where: { role: "HERO" }, take: 1, select: { media: true } } },
+    });
+    return new Map(rows.map((p) => [p.categoryId, p.media[0]!.media]));
+  }
+
   route(r, svc, { method: "get", path: "/api/v1/bootstrap", summary: "Store identity, theme, banners and settings for every page", tags: ["Storefront"] }, async ({ req }) => {
     const draft = wantsDraft(req);
     const [site, theme, banners, words, store, tax, checkout, categories, promos] = await Promise.all([
@@ -71,10 +89,10 @@ export function catalogRoutes(svc: Services) {
       getSetting(db, "store"),
       getSetting(db, "tax"),
       getSetting(db, "checkout"),
-      db.category.findMany({ where: { isActive: true, parentId: null }, orderBy: { sortOrder: "asc" }, select: { id: true, slug: true, name: true, image: true } }),
+      db.category.findMany({ where: { ...openCategory, parentId: null }, orderBy: { sortOrder: "asc" }, select: { id: true, slug: true, name: true, image: true } }),
       activePromotions(db, svc.now()),
     ]);
-    const logo = site.logoMediaId ? await db.media.findUnique({ where: { id: site.logoMediaId } }) : null;
+    const [logo, borrowed] = await Promise.all([site.logoMediaId ? db.media.findUnique({ where: { id: site.logoMediaId } }) : null, borrowedPictures(categories)]);
     // The bakery's own wording, in this page's language only: a text it wrote in one language
     // never replaces the built-in text of another.
     const own: Record<string, string> = {};
@@ -94,7 +112,7 @@ export function catalogRoutes(svc: Services) {
       store: { currency: store.currency, locales: store.locales, defaultLocale: store.defaultLocale, timezone: store.timezone, demoMode: store.demoMode || svc.env.DEMO_SITE, demoSite: svc.env.DEMO_SITE },
       tax: { enabled: tax.enabled, ratePercent: tax.ratePercent, pricesIncludeTax: tax.pricesIncludeTax, label: tax.label },
       checkout: { deliveryEnabled: checkout.deliveryEnabled, pickupEnabled: checkout.pickupEnabled, guestCheckout: checkout.guestCheckout },
-      categories: categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, image: mediaDto(svc.storage, c.image) })),
+      categories: categories.map((c) => ({ id: c.id, slug: c.slug, name: c.name, image: mediaDto(svc.storage, c.image ?? borrowed.get(c.id) ?? null) })),
     };
   });
 
@@ -138,7 +156,7 @@ export function catalogRoutes(svc: Services) {
               };
             }
             case "bestsellers":
-              return { ...s, products: await cards({ type: { in: ["STANDARD", "GIFT_BOX", "BUNDLE"] } }, [{ salesCount: "desc" }, { sortOrder: "asc" }], s.limit) };
+              return { ...s, products: await cards({ type: { in: ["STANDARD", "APPETIZER", "GIFT_BOX", "BUNDLE"] } }, [{ salesCount: "desc" }, { sortOrder: "asc" }], s.limit) };
             case "signature": {
               const p = s.productId
                 ? await db.product.findFirst({ where: { id: s.productId, status: "ACTIVE" }, include: productDetailInclude })
@@ -237,7 +255,7 @@ export function catalogRoutes(svc: Services) {
   route(r, svc, { method: "get", path: "/api/v1/products", summary: "List products with filters, search, sorting and pages", tags: ["Catalogue"], query: listQuery }, async ({ query }) => {
     const where: Prisma.ProductWhereInput = { status: "ACTIVE" };
     const and: Prisma.ProductWhereInput[] = [];
-    if (query.category) and.push({ category: { slug: query.category } });
+    if (query.category) and.push(query.gifts ? { OR: [{ category: { slug: query.category } }, { type: "GIFT_BOX" }] } : { category: { slug: query.category } });
     if (query.collection) and.push({ collections: { some: { collection: { slug: query.collection } } } });
     if (query.flavour) and.push({ flavours: { has: query.flavour } });
     if (query.type) and.push({ type: query.type });
@@ -279,7 +297,7 @@ export function catalogRoutes(svc: Services) {
         [{ salesCount: "desc" }],
         4,
       ),
-      cards({ id: { not: p.id }, categoryId: { not: p.categoryId ?? undefined }, type: { in: ["STANDARD", "GIFT_BOX"] } }, [{ isFeatured: "desc" }, { salesCount: "desc" }], 4),
+      cards({ id: { not: p.id }, categoryId: { not: p.categoryId ?? undefined }, type: { in: ["STANDARD", "APPETIZER", "GIFT_BOX"] } }, [{ isFeatured: "desc" }, { salesCount: "desc" }], 4),
     ]);
     return { product: productDetail(svc.storage, p, discountFor(p, promos)), related, complementary };
   });
@@ -333,7 +351,7 @@ export function catalogRoutes(svc: Services) {
         products = [...products, ...extra.filter((p) => !seen.has(p.id))].slice(0, 6);
       }
       const lower = q.toLowerCase();
-      const allCats = await db.category.findMany({ where: { isActive: true }, select: { slug: true, name: true } });
+      const allCats = await db.category.findMany({ where: openCategory, select: { slug: true, name: true } });
       const categories = allCats.filter((c) => Object.values((c.name as Record<string, string>) ?? {}).some((n) => n?.toLowerCase().includes(lower))).slice(0, 4);
       const flavours = FLAVOURS.filter((f) => Object.values(f.name).some((n) => n?.toLowerCase().includes(lower))).map((f) => ({ key: f.key, name: f.name })).slice(0, 4);
       return { products, categories, flavours, corrected };
@@ -425,7 +443,7 @@ export function catalogRoutes(svc: Services) {
   route(r, svc, { method: "get", path: "/api/v1/sitemap", summary: "Every public product, category and collection address", tags: ["Storefront"] }, async () => {
     const [products, categories, collections] = await Promise.all([
       db.product.findMany({ where: { status: "ACTIVE" }, select: { slug: true, updatedAt: true } }),
-      db.category.findMany({ where: { isActive: true }, select: { slug: true, updatedAt: true } }),
+      db.category.findMany({ where: openCategory, select: { slug: true, updatedAt: true } }),
       db.collection.findMany({ where: { isActive: true }, select: { slug: true, updatedAt: true } }),
     ]);
     return { products, categories, collections };

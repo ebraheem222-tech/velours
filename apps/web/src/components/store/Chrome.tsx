@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { useMe } from "@/lib/hooks";
 import { useStore } from "@/lib/store-context";
 import { useUi } from "@/lib/ui-store";
-import { LanguageLinks, type NavCategory } from "./Header";
+import { APPETIZERS, LanguageLinks, type NavCategory } from "./Header";
 import { Sheet } from "./Sheet";
 
 /** Thin bar above the header: the store's announcement and the language links. */
@@ -38,6 +38,7 @@ export function MobileMenu({ categories }: { categories: NavCategory[] }) {
   const ui = useUi();
   const me = useMe();
   const pathname = usePathname();
+  const savoury = categories.find((c) => c.slug === APPETIZERS);
   // Close the menu after moving to another page.
   useEffect(() => ui.set({ menuOpen: false }), [pathname]);
   return (
@@ -45,6 +46,7 @@ export function MobileMenu({ categories }: { categories: NavCategory[] }) {
       <nav aria-label={m.nav.shop} className="flex h-full flex-col gap-8 overflow-y-auto p-6 pt-16">
         <ul className="grid gap-1">
           {[
+            ...(savoury ? [[`/c/${savoury.slug}`, text(savoury.name)]] : []),
             ["/build", m.nav.custom],
             ["/weddings", m.nav.weddings],
             ["/gifts", m.nav.gifts],
@@ -61,7 +63,7 @@ export function MobileMenu({ categories }: { categories: NavCategory[] }) {
         <div>
           <h2 className="small muted mb-2">{m.nav.cakes}</h2>
           <ul className="grid grid-cols-2 gap-x-4 gap-y-1.5">
-            {categories.map((c) => (
+            {categories.filter((c) => c !== savoury).map((c) => (
               <li key={c.slug}>
                 <Link href={href(`/c/${c.slug}`)} className="text-md">
                   {text(c.name)}

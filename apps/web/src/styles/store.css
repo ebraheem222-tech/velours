@@ -107,6 +107,16 @@
     justify-self: start;
   }
 }
+@media (max-width: 1199px) {
+  .nav-wide {
+    display: none;
+  }
+}
+@media (min-width: 1200px) {
+  .nav-narrow {
+    display: none;
+  }
+}
 .nav-link {
   position: relative;
   font-size: max(var(--fs-min), calc(0.95rem * var(--fit-text)));

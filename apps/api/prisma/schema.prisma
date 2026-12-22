@@ -204,7 +204,10 @@ model CollectionItem {
 }
 
 enum ProductType {
+  /// Cakes, pastries and sweets.
   STANDARD
+  /// Savoury trays and pieces.
+  APPETIZER
   CUSTOM_CAKE
   GIFT_BOX
   BUNDLE

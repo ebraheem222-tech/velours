@@ -6,7 +6,9 @@ import {
   weekdayOf,
   zonedParts,
   addDays,
+  pickText,
   type CheckoutInput,
+  type LocalizedText,
   type OrderStatus,
 } from "@velours/shared";
 import type { Services } from "../../lib/context";
@@ -270,7 +272,7 @@ export async function startPayment(svc: Services, orderId: string): Promise<{ re
       currency: order.currency,
       locale: order.locale,
       customer: { name: order.name, email: order.email, phone: order.phone },
-      items: order.items.map((i) => ({ name: String((i.name as { en?: string }).en ?? "Item"), quantity: i.quantity, unitMinor: i.unitPriceMinor })),
+      items: order.items.map((i) => ({ name: pickText(i.name as LocalizedText, "en") || "Item", quantity: i.quantity, unitMinor: i.unitPriceMinor })),
       urls: {
         success: `${base}/order/${order.number}?t=${order.trackingToken}&paid=1`,
         cancel: `${base}/order/${order.number}?t=${order.trackingToken}&cancelled=1`,
@@ -300,7 +302,7 @@ async function markPaid(svc: Services, tx: Tx, orderId: string, paidAfterExpiry:
     // For the team only: the day's capacity was released when the payment window closed.
     await tx.orderEvent.create({ data: { orderId, type: "note", message: "Paid after the payment window closed: check the day's capacity" } });
   }
-  await createProductionTasks(tx, order);
+  await createProductionTasks(tx, order, zonedParts(now, (await getSetting(tx, "store")).timezone).day);
   for (const i of order.items) {
     if (i.productId) await tx.product.updateMany({ where: { id: i.productId }, data: { salesCount: { increment: i.quantity } } });
   }
@@ -327,12 +329,18 @@ async function markPaid(svc: Services, tx: Tx, orderId: string, paidAfterExpiry:
   }
 }
 
-async function createProductionTasks(tx: Tx, order: { id: string; day: string; fulfillment: string; items: { id: string; productType: string; capacityUnits: number; name: unknown; quantity: number }[] }) {
+/** A big cake is baked the day before, unless that day is over already. Appetizers are made fresh. */
+export function bakeDay(item: { productType: string; capacityUnits: number }, day: string, today: string): string {
+  const big = item.productType === "CUSTOM_CAKE" || (item.productType !== "APPETIZER" && item.capacityUnits >= 3);
+  const before = addDays(day, -1);
+  return big && before >= today ? before : day;
+}
+
+async function createProductionTasks(tx: Tx, order: { id: string; day: string; fulfillment: string; items: { id: string; productType: string; capacityUnits: number; name: unknown; quantity: number }[] }, today: string) {
   const tasks: { orderId: string; orderItemId: string | null; day: string; stage: string; title: string }[] = [];
   for (const item of order.items) {
-    const label = `${(item.name as { en?: string }).en ?? "Item"} ×${item.quantity}`;
-    const bigBake = item.productType === "CUSTOM_CAKE" || item.capacityUnits >= 3;
-    tasks.push({ orderId: order.id, orderItemId: item.id, day: bigBake ? addDays(order.day, -1) : order.day, stage: "BAKE", title: label });
+    const label = `${pickText(item.name as LocalizedText, "en") || "Item"} ×${item.quantity}`;
+    tasks.push({ orderId: order.id, orderItemId: item.id, day: bakeDay(item, order.day, today), stage: "BAKE", title: label });
     if (item.productType === "CUSTOM_CAKE" || item.productType === "STANDARD") {
       tasks.push({ orderId: order.id, orderItemId: item.id, day: order.day, stage: "DECORATE", title: label });
     }

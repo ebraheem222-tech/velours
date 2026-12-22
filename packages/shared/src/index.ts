@@ -11,5 +11,6 @@ export * from "./permissions";
 export * from "./schemas";
 export * from "./themes";
 export * from "./time";
+export * from "./web-address";
 export * from "./content";
 export * from "./settings";

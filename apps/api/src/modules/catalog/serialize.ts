@@ -109,7 +109,12 @@ type ProductRow = {
     options: { id: string; name: unknown; priceMinor: number; color: string | null; allergens: string[]; isActive: boolean; sortOrder: number }[];
   }[];
   ingredients?: { sortOrder: number; ingredient: { id: string; name: unknown; allergens: string[] } }[];
+  bundleItems?: { quantity: number; product: { slug: string; status: string; name: unknown; media: { media: MediaRow }[] } }[];
 };
+
+/** How many there are to sell. With sizes, each has its own number: the product's own is not counted down. */
+export const stockLeft = (p: { stockQty: number | null; variants: { stockQty: number | null }[] }) =>
+  p.variants.length ? p.variants.reduce((n, v) => n + (v.stockQty ?? p.stockQty ?? 0), 0) : (p.stockQty ?? 0);
 
 export function productCard(storage: Storage, p: ProductRow, discountPercent = 0) {
   const media = [...(p.media ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
@@ -118,7 +123,8 @@ export function productCard(storage: Storage, p: ProductRow, discountPercent = 0
   const variants = (p.variants ?? []).filter((v) => v.isActive).sort((a, b) => a.sortOrder - b.sortOrder);
   const prices = variants.length > 0 ? variants.map((v) => v.priceMinor) : [p.basePriceMinor];
   const fromMinor = Math.min(...prices);
-  const available = p.status === "ACTIVE" && (p.stockMode !== "STOCKED" || (p.stockQty ?? 0) > 0 || variants.some((v) => (v.stockQty ?? 0) > 0));
+  const left = stockLeft({ stockQty: p.stockQty, variants });
+  const available = p.status === "ACTIVE" && (p.stockMode !== "STOCKED" || left > 0);
   return {
     id: p.id,
     slug: p.slug,
@@ -136,7 +142,7 @@ export function productCard(storage: Storage, p: ProductRow, discountPercent = 0
     servingsText: (p.servingsText as LocalizedText) ?? null,
     leadTimeHours: p.leadTimeHours,
     available,
-    lowStock: p.stockMode === "STOCKED" && (p.stockQty ?? 0) > 0 && (p.stockQty ?? 0) <= 5,
+    lowStock: p.stockMode === "STOCKED" && left > 0 && left <= 5,
     allergens: p.allergensConfirmedAt ? p.allergens : null,
     allergensConfirmed: Boolean(p.allergensConfirmedAt),
     isFeatured: p.isFeatured,
@@ -187,6 +193,13 @@ export function productDetail(storage: Storage, p: ProductRow, discountPercent =
     ingredients: (p.ingredients ?? [])
       .sort((a, b) => a.sortOrder - b.sortOrder)
       .map((i) => ({ id: i.ingredient.id, name: i.ingredient.name as LocalizedText })),
+    /** What a gift box or package holds. Something no longer sold by itself is still in the box: it only has no page. */
+    contents: (p.bundleItems ?? []).map((b) => ({
+      slug: b.product.status === "ACTIVE" ? b.product.slug : null,
+      name: b.product.name as LocalizedText,
+      quantity: b.quantity,
+      image: mediaDto(storage, b.product.media[0]?.media),
+    })),
     mayContain: p.allergensConfirmedAt ? p.mayContain : null,
     allowInscription: p.allowInscription,
     inscriptionMaxLength: p.inscriptionMaxLength,
@@ -204,4 +217,5 @@ export const productDetailInclude = {
   ...productInclude,
   optionGroups: { include: { options: true } },
   ingredients: { include: { ingredient: { select: { id: true, name: true, allergens: true } } } },
+  bundleItems: { select: { quantity: true, product: { select: { slug: true, status: true, name: true, media: { where: { media: { kind: "IMAGE" as const } }, orderBy: { sortOrder: "asc" as const }, take: 1, include: { media: true } } } } } },
 };

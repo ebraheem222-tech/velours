@@ -347,6 +347,22 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 }
+/* What a gift box holds. */
+.product-contents li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.7rem;
+  border-bottom: 1px solid var(--c-line);
+}
+.contents-pic {
+  flex: none;
+  width: 4rem;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: min(var(--r-media), 0.75rem);
+  background: var(--c-surface-alt);
+}
 /* The cut cake on the product page, its layers named beside it on large screens. */
 .product-cut {
   position: relative;

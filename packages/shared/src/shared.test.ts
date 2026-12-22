@@ -1,10 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { mergeAllergens } from "./allergens";
+import { countText } from "./locales";
 import { formatMoney, includedTax, percentOf, toMajor, toMinor } from "./money";
 import { canTransition, ORDER_STATUSES } from "./orders";
 import { ALL_PERMISSIONS, SYSTEM_ROLES } from "./permissions";
 import { contrastRatio, resolveTheme, THEME_KEYS, THEMES } from "./themes";
 import { addDays, hoursUntil, weekdayOf, zonedInstant, zonedParts } from "./time";
+
+describe("counting hours and days", () => {
+  it("follows each language", () => {
+    expect([1, 2, 3, 10, 11, 24, 103].map((n) => countText(n, "hours", "ar"))).toEqual(["ساعة واحدة", "ساعتين", "3 ساعات", "10 ساعات", "11 ساعة", "24 ساعة", "103 ساعات"]);
+    expect(countText(2, "days", "ar")).toBe("يومين");
+    expect(countText(14, "days", "ar")).toBe("14 يومًا");
+    expect([1, 2, 5].map((n) => countText(n, "days", "he"))).toEqual(["יום", "יומיים", "5 ימים"]);
+    expect([1, 24].map((n) => countText(n, "hours", "en"))).toEqual(["1 hour", "24 hours"]);
+  });
+
+  it("keeps wording the bakery wrote itself", () => {
+    expect(countText(3, "hours", "ar", "{n} ساعة")).toBe("3 ساعات");
+    expect(countText(3, "days", "en", "{n} working days")).toBe("3 working days");
+  });
+});
 
 describe("money", () => {
   it("converts between whole and minor units without float drift", () => {

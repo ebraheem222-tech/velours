@@ -16,6 +16,17 @@ export function ownerLogin(): { email: string; password: string } {
   return { email: /email:\s*(\S+)/.exec(text)![1]!, password: /password:\s*(\S+)/.exec(text)![1]! };
 }
 
+/** Signs the owner in to the admin, at the page asked for. */
+export async function signIn(page: Page, path = "/admin", language: "ar" | "he" | "en" = "ar") {
+  const { email, password } = ownerLogin();
+  await page.context().addCookies([{ name: "vl_admin_lang", value: language, url: process.env.E2E_BASE_URL ?? "http://localhost:3050" }]);
+  await page.goto(path);
+  await page.fill("#l-email", email);
+  await page.fill("#l-pass", password);
+  await page.click("form button[type=submit]");
+  await expect(page.locator(".topbar")).toBeVisible();
+}
+
 /** A product anyone can buy straight away (no required choices, in stock). */
 export async function simpleProduct(request: APIRequestContext) {
   const list = await (await request.get("/api/v1/products?pageSize=48")).json();

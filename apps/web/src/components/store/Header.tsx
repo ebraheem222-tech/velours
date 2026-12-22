@@ -50,7 +50,10 @@ export function LanguageLinks({ className }: { className?: string }) {
   );
 }
 
-function CakesMenu({ categories }: { categories: NavCategory[] }) {
+/** Appetizers are no cakes: once the bakery has a category for them, it gets a place of its own in the menus. */
+export const APPETIZERS = "appetizers";
+
+function CakesMenu({ categories, savoury }: { categories: NavCategory[]; savoury?: NavCategory }) {
   const { m, text, href } = useStore();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLLIElement>(null);
@@ -78,7 +81,7 @@ function CakesMenu({ categories }: { categories: NavCategory[] }) {
       <div id="cakes-menu" hidden={!open} className="mega">
         <ul className="grid grid-cols-2 gap-x-10 gap-y-1 sm:grid-cols-3">
           {categories.map((c) => (
-            <li key={c.slug}>
+            <li key={c.slug} className={c === savoury ? "nav-narrow" : undefined}>
               <Link href={href(`/c/${c.slug}`)} className="mega-link">
                 {text(c.name)}
               </Link>
@@ -99,7 +102,7 @@ function CakesMenu({ categories }: { categories: NavCategory[] }) {
 }
 
 export function Header({ categories, storeName }: { categories: NavCategory[]; storeName: string }) {
-  const { m, href, locale } = useStore();
+  const { m, text, href, locale } = useStore();
   const ui = useUi();
   const pathname = usePathname();
   const cart = useCart();
@@ -125,9 +128,18 @@ export function Header({ categories, storeName }: { categories: NavCategory[]; s
   }, [covered, count, cart.data]);
   const saved = wish.data?.length ?? 0;
 
+  const savoury = categories.find((c) => c.slug === APPETIZERS);
   const nav = (
-    <ul className="nav flex items-center gap-7">
-      <CakesMenu categories={categories} />
+    <ul className="nav flex items-center gap-4 lg:gap-7">
+      {/* On a tablet the row has no room for one more: there it is in the menu of the cakes. */}
+      <CakesMenu categories={categories} savoury={savoury} />
+      {savoury ? (
+        <li className="nav-wide">
+          <Link href={href(`/c/${savoury.slug}`)} className="nav-link" aria-current={pathname === href(`/c/${savoury.slug}`) ? "page" : undefined}>
+            {text(savoury.name)}
+          </Link>
+        </li>
+      ) : null}
       <li>
         <Link href={href("/build")} className="nav-link" aria-current={pathname.startsWith(href("/build")) ? "page" : undefined}>
           {m.nav.custom}

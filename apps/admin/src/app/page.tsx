@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ORDER_STATUS_NAMES, type LocalizedText, type OrderStatus } from "@velours/shared";
+import { AddButtons } from "@/components/products/KindPicker";
 import { ErrorBox, Loading, PageHead, Tag, useCan } from "@/components/ui";
 import { common } from "@/i18n/common";
 import { dashboard } from "@/i18n/dashboard";
@@ -57,6 +58,7 @@ export default function DashboardPage() {
           </div>
         }
       />
+      {can("products.edit") ? <AddButtons /> : null}
       {q.isLoading ? <Loading h={420} /> : q.error ? <ErrorBox error={q.error} retry={() => q.refetch()} /> : q.data ? <Body d={q.data} /> : null}
     </>
   );

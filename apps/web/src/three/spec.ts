@@ -222,14 +222,17 @@ export function productSpec(p: { slug: string; anatomy: CakeAnatomy | null; cate
 }
 
 function assortmentFor(slug: string, cat: string, a: CakeAnatomy | null): Assortment | null {
+  // A cake with layers of its own is drawn as that cake, whatever words are in its address.
+  const whole = a !== null && a.shape !== "piece";
+  const named = (word: string) => !whole && slug.includes(word);
   if (cat === "cupcakes") return "cupcakes";
-  if (cat === "macarons" || slug.includes("macaron")) return "macarons";
+  if (cat === "macarons" || named("macaron")) return "macarons";
   if (cat === "doughnuts") return "doughnuts";
   if (cat === "brownies") return "brownies";
   if (cat === "cookies") return "cookies";
-  if (slug.includes("baklava")) return "baklava";
-  if (slug.includes("maamoul")) return "maamoul";
-  if (slug.includes("truffle")) return "truffles";
+  if (named("baklava")) return "baklava";
+  if (named("maamoul")) return "maamoul";
+  if (named("truffle")) return "truffles";
   if (cat === "celebration-packages") return /engage|wedding|khutub/.test(slug) ? "engagement" : "table";
   if (!a && (cat === "gift-boxes" || cat === "dessert-boxes")) return "box";
   if (a?.shape === "piece") return "cupcakes";
